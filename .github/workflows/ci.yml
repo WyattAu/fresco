@@ -54,7 +54,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.92.0
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check --workspace --all-features
+      # Default features only: opt-in features (shaping/atspi) carry
+      # their own newer rust-version via the MSRV-aware resolver and
+      # are gated by the modern-toolchain jobs.
+      - run: cargo check --workspace
 
   experimental:
     # next-toolchain allowed-fail leg (estate invariant 7)
