@@ -237,6 +237,19 @@ A lower layer must never name a higher layer's types.
 - REQ-A1 (wav): audio-kit writes mono 16-bit PCM WAV files with a
   parseable RIFF header carrying the sample rate, deterministically.
   Oracle: `cargo test -p audio-kit write_wav_emits_parseable_header`.
+- REQ-N1 (ngspice import): wave-kit parses ngspice ASCII raw text into
+  a sweep (independent variable plus named traces) with exact values.
+  Oracle: `cargo test -p wave-kit ngspice_fixture_parses`.
+- REQ-N2 (csv import): wave-kit parses CSV with a header row into the
+  same sweep shape.
+  Oracle: `cargo test -p wave-kit csv_fixture_parses`.
+- REQ-N3 (waveform render): rendering a sweep through the chart
+  catalog is deterministic and puts ink in the rect.
+  Oracle: `cargo test -p wave-kit render_is_deterministic_with_ink`.
+- REQ-N4 (sweep export): an animated sweep-window export through
+  video-kit is deterministic; every frame carries ink. Malformed
+  input is a Format error, never a panic.
+  Oracle: `cargo test -p wave-kit sweep_export_is_deterministic_with_ink`.
 
 ## 5. Coverage tier
 

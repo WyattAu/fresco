@@ -2680,6 +2680,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wave-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-charts",
+ "paint-kit",
+ "video-kit",
+]
+
+[[package]]
 name = "wayland-backend"
 version = "0.3.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"

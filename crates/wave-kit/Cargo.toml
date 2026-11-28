@@ -1,0 +1,30 @@
+[package]
+name = "wave-kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Numerical waveform import and visualization for the fresco stack: ngspice raw and CSV parsing, deterministic chart rendering, and sweep video export"
+
+keywords = ["waveform", "ngspice", "plot", "visualization"]
+categories = ["visualization", "science"]
+exclude = ["/target"]
+
+[lib]
+
+[dependencies]
+fresco-charts = { workspace = true }
+paint-kit = { workspace = true }
+
+[dev-dependencies]
+video-kit = { workspace = true }
+
+[lints.rust]
+missing_docs = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
