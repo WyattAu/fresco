@@ -6,8 +6,8 @@
 //! a11y bus (at-spi). Evidence is collected by introspecting the bus
 //! while this runs.
 
-use widget_kit::{Size2D, WidgetColors, WidgetKind, WidgetTree, A11yServer, paint_tree};
 use paint_kit::{Painter, Surface};
+use widget_kit::{A11yServer, WidgetColors, WidgetKind, WidgetTree, paint_tree};
 
 fn build() -> WidgetTree {
     let mut tree = WidgetTree::new();
@@ -50,7 +50,12 @@ fn main() {
     let mut paint_tree_ref = tree;
     for i in 0..6 {
         println!("[a11y-smoke] {}s", i + 1);
-        paint_tree(&mut paint_tree_ref, &mut surface, &mut painter, &WidgetColors::default());
+        paint_tree(
+            &paint_tree_ref,
+            &mut surface,
+            &mut painter,
+            &WidgetColors::default(),
+        );
         server.push(&paint_tree_ref);
         std::thread::sleep(std::time::Duration::from_secs(1));
     }

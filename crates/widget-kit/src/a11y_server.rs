@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use accesskit::{ActionRequest, DeactivationHandler, ActivationHandler, ActionHandler, TreeUpdate};
+use accesskit::{ActionHandler, ActionRequest, ActivationHandler, DeactivationHandler, TreeUpdate};
 use accesskit_unix::Adapter;
 
 use crate::{WidgetTree, accesskit_bridge::emit_accesskit_update};
