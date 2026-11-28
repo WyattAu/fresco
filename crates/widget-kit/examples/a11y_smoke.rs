@@ -47,7 +47,7 @@ fn main() {
     let mut surface = Surface::new(200, 120).unwrap_or_default();
     let mut painter = Painter::default();
     println!("[a11y-smoke] tree registered, holding 6 seconds for bus introspection");
-    let mut paint_tree_ref = tree;
+    let paint_tree_ref = tree;
     for i in 0..6 {
         println!("[a11y-smoke] {}s", i + 1);
         paint_tree(
