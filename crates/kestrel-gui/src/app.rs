@@ -309,6 +309,25 @@ impl ApplicationHandler for KestrelApp {
             }
             // Android touch: input tap delivers Touch events, not
             // mouse events (fresco-game touch lesson).
+            // IME composition: preedit renders in the focused text
+            // field, commit lands at the caret, cancelled events
+            // clear. The tree gates on the focused field being a
+            // text field.
+            WindowEvent::Ime(ime) => match ime {
+                winit::event::Ime::Preedit(text, _cursor) => {
+                    // An empty preedit string means the composition
+                    // was cleared.
+                    if text.is_empty() {
+                        self.panel.ime_cancel();
+                    } else {
+                        self.panel.ime_preedit(&text);
+                    }
+                }
+                winit::event::Ime::Commit(text) => {
+                    self.panel.ime_commit(&text);
+                }
+                _ => {}
+            },
             WindowEvent::Touch(touch) => {
                 let at = self.pointer_at(touch.location);
                 match touch.phase {

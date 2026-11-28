@@ -176,6 +176,23 @@ impl KestrelPanel {
         self.refreshes
     }
 
+    /// IME preedit: sets the composition string on the focused text
+    /// field (each event carries the full composition).
+    pub fn ime_preedit(&mut self, text: &str) {
+        self.tree.ime_preedit(text);
+    }
+
+    /// IME commit: inserts the committed text at the caret and
+    /// clears the composition.
+    pub fn ime_commit(&mut self, text: &str) {
+        self.tree.ime_commit(text);
+    }
+
+    /// IME cancel: discards the composition.
+    pub fn ime_cancel(&mut self) {
+        self.tree.ime_cancel();
+    }
+
     /// Whether the Play button activated since the last call.
     ///
     /// Consumes the staging flag `pointer_up` set: the tree's action
