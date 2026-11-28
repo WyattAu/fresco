@@ -28,6 +28,8 @@ estate; fresco owns the middle of the stack between semantics and pixels.
 | `render-conformance` | L3 | implemented | Golden-image differential harness, BMP diff output, buffer hashing. `publish = false` |
 | `video-kit` | L4 export | implemented | Deterministic frame loop over paint-kit surfaces, BMP-sequence oracle sink, FNV-1a frame keys; mp4 backend behind the default-off `ffmpeg` feature (ADR-0005). `publish = false` |
 | `wave-kit` | L4 numerics | implemented | ngspice raw + CSV waveform import, chart-catalog render, animated sweep export through video-kit. `publish = false` |
+| `image-fx` | L4 image ops | implemented | ImageMagick-class ops on paint-kit surfaces (grayscale, invert, threshold, convolve, flip, rotate, resize, composite, tint), corpus-pinned per op. `publish = false` |
+| `mesh-kit` | L4 mesh | implemented | STL (ascii + binary) and OFF import, orthographic projected render with painter's-algorithm depth sort. `publish = false` |
 
 Deferred by ADR: text shaping (`ADR-0002`), windowing (`ADR-0003`), the GPU
 backend (`ADR-0004`; placement and start triggers in `ADR-0006`), widgets and the reactive layer (`ADR-0001` roadmap).

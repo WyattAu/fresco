@@ -208,6 +208,11 @@ A lower layer must never name a higher layer's types.
 - REQ-K16 (button label): a button paints its `label` inside the frame
   with the text color - the string is rendered, not dead data.
   Oracle: `cargo test -p widget-kit --test a11y_render button_label_paints_inside_frame`.
+- REQ-K17 (ime composition): the focused text field renders the IME
+  preedit appended inline; commit inserts at the caret and clears the
+  preedit; cancel discards; non-text-field focus ignores IME events.
+  Oracles: `cargo test -p widget-kit ime_commit_inserts_at_caret`,
+  `ime_preedit_renders_inline`, `ime_cancel_discards`.
 - REQ-V1 (deterministic export): exporting the same draw closure twice
   yields byte-identical frames and identical stats; the frame
   timestamp is the only input to a draw call, and each frame starts
@@ -250,6 +255,32 @@ A lower layer must never name a higher layer's types.
   video-kit is deterministic; every frame carries ink. Malformed
   input is a Format error, never a panic.
   Oracle: `cargo test -p wave-kit sweep_export_is_deterministic_with_ink`.
+- REQ-H1 (stl): mesh-kit parses STL ascii and binary into identical
+  meshes (vertices plus indexed triangles); truncated binary is an
+  error.
+  Oracle: `cargo test -p mesh-kit stl_ascii_and_binary_agree`.
+- REQ-H2 (off): OFF text parses with index validation; a face
+  referencing a missing vertex is a BadIndex error.
+  Oracle: `cargo test -p mesh-kit off_fixture_parses`.
+- REQ-H3 (projection): the orthographic projected render is
+  deterministic, puts ink in the rect, and rotation changes the
+  projection.
+  Oracle: `cargo test -p mesh-kit render_is_deterministic_and_rotation_varies`.
+- REQ-M1 (determinism): every image-fx op is deterministic and
+  changes the fixture.
+  Oracle: `cargo test -p image-fx ops_are_deterministic_and_effectful`.
+- REQ-M2 (corpus): per-op golden FNV keys over the fixture pin every
+  op's output.
+  Oracle: `cargo test -p image-fx corpus_matches_golden_keys`.
+- REQ-M3 (properties): invert and flips are involutions; grayscale
+  output is gray; threshold output is binary.
+  Oracle: `cargo test -p image-fx structural_properties_hold`.
+- REQ-M4 (rotate/resize): rotate90 swaps dimensions and maps corners
+  clockwise; resize hits the requested dimensions.
+  Oracle: `cargo test -p image-fx rotate_and_resize_shapes`.
+- REQ-M5 (composite): composite respects alpha - opaque replaces,
+  transparent preserves.
+  Oracle: `cargo test -p image-fx composite_respects_alpha`.
 
 ## 5. Coverage tier
 

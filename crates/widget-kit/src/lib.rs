@@ -253,6 +253,9 @@ pub struct WidgetTree {
     focus: Option<WidgetRef>,
     pressed: Option<WidgetRef>,
     actions: Vec<u32>,
+    /// Active IME composition (preedit) string, rendered inline in
+    /// the focused text field.
+    preedit: Option<String>,
     engine: FakeEngine,
     flow_keys: Vec<usize>,
 }
@@ -618,6 +621,48 @@ impl WidgetTree {
                 }
             }
         }
+    }
+
+    /// Set the IME preedit (composition) string; applies while a
+    /// text field is focused. Each call replaces the composition -
+    /// the IME engine sends the full string per event.
+    pub fn ime_preedit(&mut self, text: &str) {
+        let Some(focused) = self.focus else {
+            return;
+        };
+        if self.kind_is_text_field(focused) {
+            self.preedit = Some(text.to_string());
+        }
+    }
+
+    /// Commit the IME composition: insert `text` at the caret of the
+    /// focused text field and clear the preedit.
+    pub fn ime_commit(&mut self, text: &str) {
+        let Some(focused) = self.focus else {
+            return;
+        };
+        if !self.kind_is_text_field(focused) {
+            return;
+        }
+        self.preedit = None;
+        self.with_field(focused, |field| field.replace_selection(text));
+    }
+
+    /// Cancel the IME composition without committing.
+    pub fn ime_cancel(&mut self) {
+        self.preedit = None;
+    }
+
+    /// The active IME preedit string (oracle and render use).
+    #[must_use]
+    pub fn preedit(&self) -> Option<&str> {
+        self.preedit.as_deref()
+    }
+
+    /// Whether `r` is the focused widget (render routing use).
+    #[must_use]
+    pub fn is_focused(&self, r: WidgetRef) -> bool {
+        self.focus == Some(r)
     }
 
     /// Navigation keys: caret motion for the focused text field, focus
@@ -1334,6 +1379,76 @@ mod tests {
             Some(WidgetKind::Checkbox { checked: true, .. })
         );
         assert!(checked, "space toggles the checkbox");
+    }
+
+    /// Oracle (REQ-K17): IME commit inserts text at the caret of
+    /// the focused field and clears the preedit.
+    #[test]
+    fn ime_commit_inserts_at_caret() {
+        let mut tree = WidgetTree::new();
+        let root = tree.push(WidgetKind::Column { gap: 5.0 });
+        let field = tree.push(WidgetKind::TextField {
+            placeholder: "p".to_string(),
+            field: TextEditField::new(StringBuffer::new()),
+        });
+        tree.add_child(root, field);
+        tree.set_focus(Some(field));
+        tree.key_char('a');
+        tree.key_char('b');
+        tree.ime_preedit("か");
+        assert_eq!(tree.preedit(), Some("か"), "preedit active");
+        tree.ime_commit("かんじ");
+        assert_eq!(tree.preedit(), None, "preedit cleared on commit");
+        assert_eq!(tree.field_text(field), "abかんじ", "commit inserted");
+    }
+
+    /// Oracle (REQ-K17): the preedit renders - a focused field with
+    /// an active composition paints differently from one without.
+    #[test]
+    fn ime_preedit_renders_inline() {
+        use paint_kit::{Painter, Surface};
+        let build = |with_preedit: bool| -> Surface {
+            let mut tree = WidgetTree::new();
+            let root = tree.push(WidgetKind::Column { gap: 5.0 });
+            let field = tree.push(WidgetKind::TextField {
+                placeholder: "p".to_string(),
+                field: TextEditField::new(StringBuffer::new()),
+            });
+            tree.add_child(root, field);
+            tree.set_focus(Some(field));
+            tree.compute(Size2D {
+                width: 200.0,
+                height: 60.0,
+            });
+            if with_preedit {
+                tree.ime_preedit("かな");
+            }
+            let mut surface = Surface::new(200, 60).unwrap_or_default();
+            let mut painter = Painter::default();
+            paint_tree(&tree, &mut surface, &mut painter, &WidgetColors::default());
+            surface
+        };
+        let without = build(false);
+        let with = build(true);
+        assert_ne!(without.data(), with.data(), "preedit reaches pixels");
+    }
+
+    /// Oracle (REQ-K17): ime_cancel discards the composition.
+    #[test]
+    fn ime_cancel_discards() {
+        let mut tree = WidgetTree::new();
+        let root = tree.push(WidgetKind::Column { gap: 5.0 });
+        let field = tree.push(WidgetKind::TextField {
+            placeholder: "p".to_string(),
+            field: TextEditField::new(StringBuffer::new()),
+        });
+        tree.add_child(root, field);
+        tree.set_focus(Some(field));
+        tree.key_char('x');
+        tree.ime_preedit("pre");
+        tree.ime_cancel();
+        assert_eq!(tree.preedit(), None, "cancelled");
+        assert_eq!(tree.field_text(field), "x", "nothing committed");
     }
 
     #[test]

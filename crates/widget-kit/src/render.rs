@@ -919,7 +919,31 @@ fn paint_node(
         WidgetKind::Checkbox { checked, .. } => {
             renderer.checkbox(rect, colors, *checked, w.focused);
         }
-        WidgetKind::TextField { .. } => renderer.text_field(rect, colors, w.focused),
+        WidgetKind::TextField { field, .. } => {
+            renderer.text_field(rect, colors, w.focused);
+            // The field's text renders inside the box; the focused
+            // field's IME preedit renders appended inline (the stock
+            // chrome only drew box + caret - typed text was
+            // invisible).
+            let mut display = field.text().to_string();
+            if tree.is_focused(r)
+                && let Some(preedit) = tree.preedit()
+            {
+                display.push_str(preedit);
+            }
+            let inset = 4.0;
+            renderer.label_text(
+                Rect2D {
+                    x: rect.x + inset,
+                    y: rect.y,
+                    width: (rect.width - inset * 2.0).max(0.0),
+                    height: rect.height,
+                },
+                &display,
+                12.0,
+                colors.text,
+            );
+        }
         WidgetKind::ScrollPane { scroll_y } => {
             renderer.push_clip(rect);
             paint_children(
