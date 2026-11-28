@@ -1,14 +1,54 @@
-# fresco
+fresco: modular retained-mode UI engine for Rust
 
-The estate's modular retained-mode UI engine for Rust: owned scene graph, damage-tracked compositing, split CPU/GPU paint, and a byte-exact render testing doctrine (golden images, temporal corpus).
+fresco: WyattAu estate UI engine. Crates: path-kit (L0 geometry),
+anim-kit (L0 closed-form springs), scene-kit (L1 retained scene, damage
+tracking), layout-kit (L1 incremental layout, no_std, taffy feature),
+paint-kit (L2 CPU raster: exact coverage, linear/radial/sweep gradients,
+clip stack, images; sparse-strip feature = vello_cpu backend),
+window-kit (L2 windowing facade, winit backend), text-kit (L2
+TextEngine trait + atlas, Parley feature, 3x5 micro-font), widget-kit
+(retained widgets: label, button, checkbox, text field, select, tab
+list, tree list, scroll pane; CVD-audited theming, a11y emission,
+damage-plan rendering, strip-renderer feature), render-conformance (L3
+parity + golden images, unpublished). Application crates (0.8.7):
+fresco-android (Android shell), fresco-game (the deterministic game),
+kestrel-gui (consumer shell), ecs-kit, phys-kit, fx (backgrounds +
+plychart), fresco-charts (chart catalog), audio-kit (synth, WAV, mp4
+muxing), video-kit (deterministic frame loop + mp4 export), wave-kit
+(ngspice/CSV waveforms), image-fx (ImageMagick-class surface ops),
+mesh-kit (STL/OFF + orthographic projection). Unpublished by policy:
+render-conformance, video-kit, wave-kit, image-fx, mesh-kit,
+fresco-game, kestrel-gui, fresco-android.
 
-Layer crates: path-kit and anim-kit (zero-dep), layout-kit (no_std), scene-kit, paint-kit (exact-coverage CPU raster, the CI oracle), window-kit (winit/softbuffer), text-kit (micro-font + realfont, Parley behind a feature), widget-kit (audited a11y, AccessKit behind a feature). Application crates: audio-kit (synth + WAV), video-kit (deterministic mp4 export), wave-kit (ngspice/CSV waveforms), image-fx (ImageMagick-class ops), mesh-kit (STL/OFF + projection), charts (catalog), fresco-game, kestrel-gui.
+Spec: SPEC.md (REQ-P*, REQ-A*, REQ-S*, REQ-L*, REQ-R*, REQ-C*, REQ-K*,
+REQ-T*, REQ-W*, REQ-V*, REQ-N*, REQ-H*, REQ-M*). Contract: AGENTS.md.
+Decisions: docs/adr/ADR-0001..0006 (paint backends, text stack,
+windowing, video export, GPU placement + triggers). Parity roadmap:
+docs/ROADMAP.md. Comparison vs egui/iced/Slint/Xilem/gpui/Qt/GTK/
+Flutter: docs/comparison.md. Paradigm index (651 to 1050):
+docs/paradigms.md. Release history: CHANGELOG.md.
 
-- [SPEC](SPEC.md): normative requirements; every requirement has a named oracle test
-- [ARCHITECTURE](ARCHITECTURE.md): crate graph and data flow
-- [Comparison](docs/comparison.md): fresco vs egui, iced, Slint, Xilem, gpui, Qt, GTK, Flutter, Tauri
-- [Parity roadmap](docs/ROADMAP.md): tracks closing the gaps, triggers for the GPU backend
-- [ADR index](docs/adr/): decisions (paint backends, text stack, windowing, video export, GPU placement)
-- [CHANGELOG](CHANGELOG.md): release history
+Layering: L0 std zero-dep (layout-kit additionally no_std+alloc);
+L1 std, internal deps only; L2 std; L3 dev-only; L4 app-support
+(video-kit, wave-kit, image-fx, mesh-kit).
 
-License: MIT OR Apache-2.0. MSRV 1.92. CI runs headless with zero GPU and zero system services.
+Backends: CPU reference (painter.rs winding-integral rasterizer) is
+primary; sparse-strip (vello_cpu 0.2) is parity-gated per paint kind
+(solid/linear/radial/sweep/round-rect/clips) and widget-level (Gate C
+instrument: paint_tree_plan_with drives any renderer through the damage
+plan; measured settings-tree means: CPU 5.7 ms, strip 60.5 ms - strip
+cost dominated by micro-font-as-1x1-fills). Shaped text (Parley 0.12
+with system fonts) is opt-in via the shaping/dlopen-fonts features;
+default labels use the embedded DejaVu realfont per-character path.
+GPU (Vello) is trigger-gated per ADR-0006; today the tree has no wgpu.
+
+Commands: cargo test --workspace --all-features; cargo clippy --workspace
+--all-targets --all-features -- -D warnings (also +stable); cargo fmt --all
+-- --check. Phone artifact loop: tests write BMPs/rgba to /tmp/opencode.
+
+Rules: forbid(unsafe_code) everywhere; lints deny panic/unwrap/expect;
+indexing_slicing denied in src, allowed in test modules; MSRV 1.92;
+edition 2024. Shadows paint outside widget rects: damage regions must
+inflate by SHADOW_MARGIN (paint_tree_plan does). Publish as fresco-*
+(path-kit name is taken); estate.yml crates: list records published
+packages only.
