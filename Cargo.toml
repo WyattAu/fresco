@@ -22,6 +22,8 @@ members = [
     "crates/render-conformance",
     "crates/video-kit",
     "crates/wave-kit",
+    "crates/image-fx",
+    "crates/mesh-kit",
 ]
 
 [workspace.package]

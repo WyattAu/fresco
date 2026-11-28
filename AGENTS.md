@@ -65,7 +65,9 @@ above 80 percent per published crate.
   loop over paint-kit surfaces, BMP-sequence oracle sink, mp4 behind the
   default-off `ffmpeg` feature; `publish = false`. New: `wave-kit`
   (app-support numerical waveform import: ngspice raw + CSV, chart
-  render, sweep video export). New in 0.2.0:
+  render, sweep video export). New: `image-fx` (ImageMagick-class ops
+  on paint-kit surfaces, corpus-pinned per op) and `mesh-kit` (STL/OFF
+  mesh import + orthographic projected render). New in 0.2.0:
   `window-kit` (winit behind default feature), `text-kit` (parley behind
   default-off feature). New in 0.3.0: `widget-kit` (a11y-kit via git dep),
   layout-kit gains the `taffy` feature (default off).
