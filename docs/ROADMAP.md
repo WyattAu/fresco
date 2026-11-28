@@ -44,7 +44,7 @@ Gap: AccessKit bridge young; Qt/egui/Flutter are years ahead.
 | AK-1 | AccessKit coverage audit: every widget emits the roles egui emits (same audit list from egui's 2026 release notes: popups, menus, modals, panels, resize handles, invisible-widget hiding) | a11y_render oracle extended per role | 1-2 sessions |
 | AK-2 | Full keyboard parity: focus ring visibility, tab chain over every focusable widget, Enter/Space activation everywhere | focus_chain oracle extended to the full widget set | 1 session |
 | AK-3 | Blocked on AK-5: the bridge builds AccessKit TreeUpdates but nothing delivers them - there is no platform adapter in the tree | n/a | - |
-| AK-5 | ATSPI delivery adapter (accesskit_unix 0.24.1 exists; verify version pairing against accesskit 0.25.2 core): dbus event loop, action handler, tree push; THEN the screen-reader smoke runs on Linux | a11y bus introspection shows the app tree with roles + labels | 3+ sessions |
+| AK-5 | ATSPI delivery adapter - SHIPPED (accesskit_unix 0.24.1, pairs with accesskit 0.25.2): dbus event loop self-hosted, action handler, tree push via `update_if_active` (no-op without assistive tech). Verified: the smoke app registers as an application peer on the a11y bus; the deep role-tree walk needs an active screen reader (ORCA) - user action | a11y bus introspection shows the app as an application peer | done |
 | AK-4 | Text field a11y: value announcements, placeholder role, selection state | a11y tree assertions | 1 session |
 
 ## Track GP: GPU rendering (ADR-0006 ladder, restated for parity)

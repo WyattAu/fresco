@@ -31,12 +31,16 @@
 pub mod a11y;
 #[cfg(feature = "accesskit")]
 pub mod accesskit_bridge;
+#[cfg(all(feature = "atspi", target_os = "linux"))]
+pub mod a11y_server;
 pub mod render;
 pub mod theme;
 
 pub use a11y::emit_a11y_tree;
 #[cfg(feature = "accesskit")]
 pub use accesskit_bridge::emit_accesskit_update;
+#[cfg(all(feature = "atspi", target_os = "linux"))]
+pub use a11y_server::A11yServer;
 pub use render::{
     DrawListPainter, SHADOW_MARGIN, WidgetColors, WidgetRenderer, paint_tree, paint_tree_plan,
     paint_tree_plan_with, paint_tree_with,
