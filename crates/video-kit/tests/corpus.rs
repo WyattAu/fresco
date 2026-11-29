@@ -168,6 +168,7 @@ fn scenes() -> Vec<(&'static str, SceneFn)> {
         ("widgets", Box::new(widgets)),
         ("clip_layered", Box::new(clip_layered)),
         ("scene_plan", Box::new(scene_plan_scene())),
+        ("text_rtl", Box::new(text_rtl)),
     ]
 }
 
@@ -336,7 +337,47 @@ fn baselines() -> Vec<(&'static str, [u64; FRAMES as usize])> {
                 14414172991034216286,
             ],
         ),
+        (
+            "text_rtl",
+            [
+                5659722872323609493,
+                7334927984995517529,
+                16591608731579225048,
+                165039729076987156,
+                14052205296819473125,
+                15241051844361420532,
+                12508882999787592247,
+                15091224566342109860,
+            ],
+        ),
     ]
+}
+
+/// RTL text leg: a Hebrew title (logical order per-char under the
+/// default render; bidi-correct under shaping) plus a mixed-script
+/// label. Pinned per-frame under the default corpus; structural
+/// under shaped-corpus.
+fn text_rtl(t: f64, surface: &mut Surface) {
+    use widget_kit::{Size2D, WidgetColors, WidgetKind, WidgetTree, paint_tree};
+    surface.fill_solid([18, 20, 28, 255]);
+    let mut tree = WidgetTree::new();
+    let root = tree.push(WidgetKind::Column { gap: 8.0 });
+    let title = tree.push(WidgetKind::Label {
+        text: format!("\u{5e9}\u{5dc}\u{5d5}\u{5dd} t={t:.2}"),
+        px_size: 16.0,
+    });
+    tree.add_child(root, title);
+    let mixed = tree.push(WidgetKind::Label {
+        text: format!("ab \u{5e9}\u{5dc}\u{5d5}\u{5dd} {t:.1}"),
+        px_size: 12.0,
+    });
+    tree.add_child(root, mixed);
+    tree.compute(Size2D {
+        width: f64::from(W as u32),
+        height: f64::from(H as u32),
+    });
+    let mut painter = Painter::default();
+    paint_tree(&tree, surface, &mut painter, &WidgetColors::default());
 }
 
 /// Scenes whose pixels include shaped text. Shaped bytes are

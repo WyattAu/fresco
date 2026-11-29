@@ -205,4 +205,47 @@ mod tests {
         }
         Ok(())
     }
+    /// Oracle (AK-4): a text field with content exposes the content
+    /// as its value; an empty field exposes the placeholder as its
+    /// label.
+    #[test]
+    fn text_field_value_and_placeholder() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::WidgetKind;
+        let mut tree = WidgetTree::new();
+        let root = tree.push(WidgetKind::Column { gap: 5.0 });
+        let field = tree.push(WidgetKind::TextField {
+            placeholder: "hint".to_string(),
+            field: ui_text_edit::TextField::new(ui_text_edit::StringBuffer::new()),
+        });
+        tree.add_child(root, field);
+        tree.set_focus(Some(field));
+        tree.compute(Size2D {
+            width: 200.0,
+            height: 60.0,
+        });
+
+        // Empty: placeholder as label, no value.
+        let update = emit_accesskit_update(&tree);
+        let node = update
+            .nodes
+            .iter()
+            .find(|(nid, _)| *nid == crate::accesskit_bridge::node_id(field))
+            .map(|(_, n)| n)
+            .ok_or("field node missing")?;
+        assert_eq!(node.label(), Some("hint"), "placeholder as label");
+        assert_eq!(node.value(), None, "no value when empty");
+
+        // Typed: content becomes the value.
+        tree.key_char('h');
+        tree.key_char('i');
+        let update = emit_accesskit_update(&tree);
+        let node = update
+            .nodes
+            .iter()
+            .find(|(nid, _)| *nid == crate::accesskit_bridge::node_id(field))
+            .map(|(_, n)| n)
+            .ok_or("field node missing")?;
+        assert_eq!(node.value(), Some("hi"), "typed text as value");
+        Ok(())
+    }
 }
