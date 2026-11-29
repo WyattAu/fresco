@@ -1274,6 +1274,7 @@ dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
  "fresco-scene-kit",
+ "fresco-widget-kit",
  "softbuffer",
  "winit",
 ]
