@@ -198,8 +198,11 @@ its dense-animation ceiling is known and recorded.
   Qt, egui, and Flutter are years ahead.
 - GPU rendering: planned and doctrine-gated (ADR-0004/0006), not
   shipped; blur and per-pixel effects have no fast path today.
-- Web and iOS: not verified targets. Slint, egui, iced, Tauri, and
-  Flutter all ship them.
+- Web and iOS: the workspace compiles clean for
+  wasm32-unknown-unknown (verified 2026-11-28: every crate through
+  the app-support layer), but no browser runtime harness exists yet;
+  iOS unverified. Slint, egui, iced, Tauri, and Flutter all ship
+  both.
 - Tooling: no designer, no hot reload, no inspector UI; the estate
   relies on oracles and evidence files.
 

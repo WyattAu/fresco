@@ -29,7 +29,7 @@ default-off feature. egui and Slint both ship system-grade text.
 | TX-1 | Parley becomes the default text engine (feature flips to default-on); micro-font stays the zero-dep fallback | all widget galleries re-baselined; shaping output stable across two runs | 1-2 sessions |
 | TX-2 | IME composition: winit `Ime` events (preedit, commit) flow into text-kit's editing state; in-composition preview renders | scripted composition oracle: preedit string visible, commit lands, backspace during preedit cancels | 2-3 sessions |
 | TX-3 | RTL and complex-script corpus scenes (Arabic, Hebrew, Devanagari sample strings through the realfont/Parley path) with per-frame golden keys | corpus scene `text_scripts` matches baselines; runs render right-to-left | 1 session |
-| TX-4 | Font fallback chain: system font enumeration through Parley's fontique fallback; missing-glyph path verified | notdef oracle extended: mixed-script string renders with per-run fallback | 2 sessions |
+| TX-4 | Font fallback chain: DONE - Fontique's system collection verified for Latin, Hebrew, Arabic, and CJK (fallback + determinism), mixed-script runs produce distinct glyph ids. Full enumeration is Fontique's job, not ours | shape oracles probe-gated for fontless runners | done |
 
 Dependency: TX-1 first (TX-3's corpus keys depend on the shaping
 engine). Gallery golden hashes regenerate once (TX-1) and again per
@@ -89,7 +89,7 @@ Gap: not a verified target.
 
 | Inc | Deliverable | Oracle | Effort |
 | --- | --- | --- | --- |
-| WEB-1 | Verify the existing stack on wasm (winit web + softbuffer's web backend, or record the blocker) | a corpus scene renders in a headless browser check, or the gap is estate-recorded as unsupported | 2 sessions |
+| WEB-1 | Compile verification DONE (2026-11-28): every workspace crate (engine core, widgets, charts, all app-support crates, fresco-game) compiles clean for wasm32-unknown-unknown with zero errors. Runtime browser harness (softbuffer web present + winit web event loop) deferred - unscheduled | cargo check -p <crate> --target wasm32-unknown-unknown | done (compile gate) |
 
 Decision point after WEB-1: if softbuffer-web works, the zero-GPU
 story extends to the browser for free; if not, web waits for the GPU

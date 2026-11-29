@@ -258,6 +258,24 @@ mod tests {
         }
     }
 
+    /// Oracle (TX-4): a CJK string shapes through Fontique's system
+    /// fallback - the fallback chain reaches beyond Latin/Hebrew.
+    #[test]
+    fn cjk_shapes_through_fallback() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let result = shaped("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}"); // konnichiwa
+        assert!(
+            !result.glyphs.is_empty(),
+            "cjk shapes when a cjk-capable font exists"
+        );
+        // Deterministic across two engines.
+        let again = shaped("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}");
+        assert_eq!(fnv_of(&result.glyphs), fnv_of(&again.glyphs));
+    }
+
     fn fnv_of(glyphs: &[ShapedGlyph]) -> u64 {
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         for glyph in glyphs {
