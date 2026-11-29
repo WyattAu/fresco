@@ -515,3 +515,24 @@ Phase 3 scaffolding (controls).
 - Workspace: version 0.3.0; layering extended (L3 controls).
 
 ## 0.2.0 (2026-11-01)
+## 0.9.0-rc.1 (2026-11-29)
+
+First release candidate: the 0.8.7 cycle plus the parity arcs.
+
+- Text parity: shaped labels through Parley (opt-in, dlopen
+  fontconfig), IME composition (preedit/commit/cancel), 4-script
+  font-fallback verification (Latin, Hebrew, Arabic, CJK).
+- A11y parity: AccessKit bridge audit extensions, keyboard parity
+  over the full widget set, ATSPI delivery adapter (a11y_server)
+  verified live on the Linux accessibility bus.
+- Audio: CPAL real-device output backend (first audible sound).
+- Science stack: wave-kit (ngspice/CSV), image-fx (ImageMagick-class
+  ops), mesh-kit (STL/OFF + projection) - all corpus-pinned.
+- Web: every crate compiles clean for wasm32-unknown-unknown;
+  fresco-webdemo renders the widget panel byte-exactly vs native
+  (three-way key equality: wasm == JS hash == native x86_64).
+- Publish: 19 crates live on crates.io at 0.8.7 (fresco-* namespace);
+  the science crates follow at 0.9.0-rc.1.
+- GPU ladder opened: GP-1 paint backend contract (trait PaintBackend)
+  shipped; GP-2 paint-gpu-kit Vello backend is the next increment
+  (ADR-0006).
