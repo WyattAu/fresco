@@ -1274,7 +1274,6 @@ dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
  "fresco-scene-kit",
- "fresco-widget-kit",
  "softbuffer",
  "winit",
 ]
@@ -2517,7 +2516,8 @@ dependencies = [
 [[package]]
 name = "plycore"
 version = "0.2.1"
-source = "git+https://github.com/WyattAu/plychart#651b4effa234a86365ef890cbeaf0124cd11d30a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc46174ad488171c5521302f850a91fbbaa5c0afbcd57a49b453111d53fbddf3"
 dependencies = [
  "serde",
  "serde_json",

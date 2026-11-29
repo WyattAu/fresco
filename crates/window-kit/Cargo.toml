@@ -25,7 +25,6 @@ winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
 
 [dev-dependencies]
-widget-kit = { workspace = true }
 paint-kit = { workspace = true }
 fx = { workspace = true }
 fresco-charts = { path = "../charts" }
