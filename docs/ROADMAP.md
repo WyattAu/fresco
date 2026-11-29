@@ -89,7 +89,7 @@ Gap: not a verified target.
 
 | Inc | Deliverable | Oracle | Effort |
 | --- | --- | --- | --- |
-| WEB-1 | Compile verification DONE (2026-11-28): every workspace crate (engine core, widgets, charts, all app-support crates, fresco-game) compiles clean for wasm32-unknown-unknown with zero errors. Runtime browser harness (softbuffer web present + winit web event loop) deferred - unscheduled | cargo check -p <crate> --target wasm32-unknown-unknown | done (compile gate) |
+| WEB-1 | Compile + runtime verification DONE (2026-11-28): every workspace crate compiles clean for wasm32-unknown-unknown; `fresco-webdemo` (raw-ABI cdylib, zero glue) renders the widget panel into a static frame buffer and Bun verifies the JS-computed frame hash == the wasm key == the native x86_64 key (4521563516370899387) - byte-exact rendering across x86_64 native and wasm32. Browser page with canvas draw ships in crates/fresco-webdemo/web/ (wasm committed so any static server serves the demo) | verify.mjs in crates/fresco-webdemo/web/ | done |
 
 Decision point after WEB-1: if softbuffer-web works, the zero-GPU
 story extends to the browser for free; if not, web waits for the GPU
