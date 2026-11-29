@@ -1,5 +1,5 @@
 [package]
-name = "text-kit"
+name = "fresco-text-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,9 @@ parley = ["dep:parley"]
 # System font discovery without build-time fontconfig headers
 # (dlopen at runtime). Implies parley.
 dlopen-fonts = ["parley", "fontique/fontconfig-dlopen"]
+
+[lib]
+name = "text_kit"
 
 [dependencies]
 ab_glyph = "0.2"

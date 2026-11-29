@@ -1,5 +1,5 @@
 [package]
-name = "fx"
+name = "fresco-fx"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,9 @@ repository.workspace = true
 description = "The solid-fx and plychart capability catalog for the fresco UI engine: procedural backgrounds, animated text, charts"
 keywords = ["ui", "widgets", "effects", "charts", "graphics"]
 categories = ["graphics", "rendering"]
+
+[lib]
+name = "fx"
 
 [dependencies]
 paint-kit = { workspace = true }

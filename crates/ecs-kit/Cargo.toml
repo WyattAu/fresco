@@ -1,5 +1,5 @@
 [package]
-name = "ecs-kit"
+name = "fresco-ecs-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "Entity-component-system for the fresco game-engine stack: generat
 keywords = ["ecs", "entity", "game", "graphics"]
 categories = ["graphics", "data-structures", "game-development"]
 exclude = ["/target"]
+
+[lib]
+name = "ecs_kit"
 
 [dependencies]
 

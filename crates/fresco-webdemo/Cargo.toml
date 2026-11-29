@@ -12,6 +12,7 @@ categories = ["graphics", "wasm"]
 exclude = ["/target"]
 
 [lib]
+name = "fresco_webdemo"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

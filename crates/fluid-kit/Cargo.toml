@@ -1,5 +1,5 @@
 [package]
-name = "fluid-kit"
+name = "fresco-fluid-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "3D Eulerian fluid simulation for the fresco game-engine stack: st
 keywords = ["fluid", "simulation", "solver", "graphics"]
 categories = ["graphics", "mathematics", "simulation"]
 exclude = ["/target"]
+
+[lib]
+name = "fluid_kit"
 
 [dependencies]
 path-kit = { workspace = true }

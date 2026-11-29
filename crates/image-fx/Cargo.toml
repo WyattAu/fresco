@@ -1,5 +1,5 @@
 [package]
-name = "image-fx"
+name = "fresco-image-fx"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ categories = ["multimedia::images", "graphics"]
 exclude = ["/target"]
 
 [lib]
+name = "image_fx"
 
 [dependencies]
 paint-kit = { workspace = true }

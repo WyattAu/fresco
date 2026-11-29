@@ -1,5 +1,5 @@
 [package]
-name = "wave-kit"
+name = "fresco-wave-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ categories = ["visualization", "science"]
 exclude = ["/target"]
 
 [lib]
+name = "wave_kit"
 
 [dependencies]
 fresco-charts = { workspace = true }

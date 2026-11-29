@@ -1,5 +1,5 @@
 [package]
-name = "video-kit"
+name = "fresco-video-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ categories = ["multimedia::video", "rendering::engine"]
 exclude = ["/target"]
 
 [lib]
+name = "video_kit"
 
 [dependencies]
 paint-kit = { workspace = true }

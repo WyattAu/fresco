@@ -1,5 +1,5 @@
 [package]
-name = "mesh-kit"
+name = "fresco-mesh-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ categories = ["graphics", "rendering::engine"]
 exclude = ["/target"]
 
 [lib]
+name = "mesh_kit"
 
 [dependencies]
 paint-kit = { workspace = true }

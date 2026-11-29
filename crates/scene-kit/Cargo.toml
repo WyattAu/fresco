@@ -1,5 +1,5 @@
 [package]
-name = "scene-kit"
+name = "fresco-scene-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "Retained scene graph for the fresco UI engine: generational arena
 keywords = ["scene-graph", "ui", "damage-tracking", "retained-mode"]
 categories = ["graphics"]
 exclude = ["/target"]
+
+[lib]
+name = "scene_kit"
 
 [dependencies]
 path-kit = { workspace = true }

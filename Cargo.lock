@@ -159,10 +159,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
-name = "anim-kit"
-version = "0.8.7"
-
-[[package]]
 name = "anstyle"
 version = "1.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -358,13 +354,6 @@ dependencies = [
  "atspi-common",
  "serde",
  "zbus",
-]
-
-[[package]]
-name = "audio-kit"
-version = "0.8.7"
-dependencies = [
- "cpal",
 ]
 
 [[package]]
@@ -901,10 +890,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
-name = "ecs-kit"
-version = "0.8.7"
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1021,16 +1006,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fluid-kit"
-version = "0.8.7"
-dependencies = [
- "paint-kit",
- "path-kit",
- "render-conformance",
- "three-kit",
-]
-
-[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1099,23 +1074,58 @@ name = "fresco-android"
 version = "0.8.7"
 dependencies = [
  "android-activity",
- "paint-kit",
- "path-kit",
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-widget-kit",
+ "fresco-window-kit",
  "softbuffer",
- "widget-kit",
- "window-kit",
  "winit",
+]
+
+[[package]]
+name = "fresco-anim-kit"
+version = "0.8.7"
+
+[[package]]
+name = "fresco-audio-kit"
+version = "0.8.7"
+dependencies = [
+ "cpal",
 ]
 
 [[package]]
 name = "fresco-charts"
 version = "0.8.7"
 dependencies = [
- "fx",
- "paint-kit",
- "path-kit",
+ "fresco-fx",
+ "fresco-paint-kit",
+ "fresco-path-kit",
  "plycore",
  "render-conformance",
+]
+
+[[package]]
+name = "fresco-ecs-kit"
+version = "0.8.7"
+
+[[package]]
+name = "fresco-fluid-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-three-kit",
+ "render-conformance",
+]
+
+[[package]]
+name = "fresco-fx"
+version = "0.8.7"
+dependencies = [
+ "fresco-anim-kit",
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-text-kit",
 ]
 
 [[package]]
@@ -1123,26 +1133,150 @@ name = "fresco-game"
 version = "0.8.7"
 dependencies = [
  "android-activity",
- "audio-kit",
- "ecs-kit",
- "fluid-kit",
- "paint-kit",
- "path-kit",
- "phys-kit",
+ "fresco-audio-kit",
+ "fresco-ecs-kit",
+ "fresco-fluid-kit",
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-phys-kit",
+ "fresco-three-kit",
+ "fresco-widget-kit",
+ "fresco-window-kit",
  "softbuffer",
- "three-kit",
- "widget-kit",
- "window-kit",
  "winit",
+]
+
+[[package]]
+name = "fresco-image-fx"
+version = "0.8.7"
+dependencies = [
+ "fresco-paint-kit",
+]
+
+[[package]]
+name = "fresco-layout-kit"
+version = "0.8.7"
+dependencies = [
+ "taffy",
+]
+
+[[package]]
+name = "fresco-mesh-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-paint-kit",
+]
+
+[[package]]
+name = "fresco-paint-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-path-kit",
+ "fresco-scene-kit",
+ "vello_common",
+ "vello_cpu",
+]
+
+[[package]]
+name = "fresco-path-kit"
+version = "0.8.7"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "fresco-phys-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-paint-kit",
+ "fresco-path-kit",
+]
+
+[[package]]
+name = "fresco-scene-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-path-kit",
+]
+
+[[package]]
+name = "fresco-text-kit"
+version = "0.8.7"
+dependencies = [
+ "ab_glyph",
+ "ab_glyph_rasterizer",
+ "fontique",
+ "parley",
+]
+
+[[package]]
+name = "fresco-three-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "render-conformance",
+]
+
+[[package]]
+name = "fresco-video-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-audio-kit",
+ "fresco-paint-kit",
+ "fresco-scene-kit",
+ "fresco-text-kit",
+ "fresco-widget-kit",
+]
+
+[[package]]
+name = "fresco-wave-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-charts",
+ "fresco-paint-kit",
+ "fresco-video-kit",
 ]
 
 [[package]]
 name = "fresco-webdemo"
 version = "0.8.7"
 dependencies = [
- "paint-kit",
+ "fresco-paint-kit",
+ "fresco-widget-kit",
  "ui-text-edit",
- "widget-kit",
+]
+
+[[package]]
+name = "fresco-widget-kit"
+version = "0.8.7"
+dependencies = [
+ "a11y-kit",
+ "accesskit",
+ "accesskit_unix",
+ "color-kit",
+ "fresco-layout-kit",
+ "fresco-paint-kit",
+ "fresco-scene-kit",
+ "fresco-text-kit",
+ "fresco-window-kit",
+ "render-conformance",
+ "theme-kit",
+ "ui-text-edit",
+]
+
+[[package]]
+name = "fresco-window-kit"
+version = "0.8.7"
+dependencies = [
+ "fresco-charts",
+ "fresco-fx",
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-scene-kit",
+ "fresco-widget-kit",
+ "softbuffer",
+ "winit",
 ]
 
 [[package]]
@@ -1198,16 +1332,6 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "fx"
-version = "0.8.7"
-dependencies = [
- "anim-kit",
- "paint-kit",
- "path-kit",
- "text-kit",
 ]
 
 [[package]]
@@ -1455,13 +1579,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
 
 [[package]]
-name = "image-fx"
-version = "0.8.7"
-dependencies = [
- "paint-kit",
-]
-
-[[package]]
 name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1596,13 +1713,13 @@ name = "kestrel-gui"
 version = "0.8.7"
 dependencies = [
  "android-activity",
- "audio-kit",
+ "fresco-audio-kit",
  "fresco-game",
- "paint-kit",
- "path-kit",
+ "fresco-paint-kit",
+ "fresco-path-kit",
+ "fresco-widget-kit",
+ "fresco-window-kit",
  "softbuffer",
- "widget-kit",
- "window-kit",
  "winit",
 ]
 
@@ -1616,13 +1733,6 @@ dependencies = [
  "euclid",
  "polycool",
  "smallvec",
-]
-
-[[package]]
-name = "layout-kit"
-version = "0.8.7"
-dependencies = [
- "taffy",
 ]
 
 [[package]]
@@ -1726,13 +1836,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
-]
-
-[[package]]
-name = "mesh-kit"
-version = "0.8.7"
-dependencies = [
- "paint-kit",
 ]
 
 [[package]]
@@ -2211,16 +2314,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "paint-kit"
-version = "0.8.7"
-dependencies = [
- "path-kit",
- "scene-kit",
- "vello_common",
- "vello_cpu",
-]
-
-[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2283,13 +2376,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "path-kit"
-version = "0.8.7"
-dependencies = [
- "criterion",
-]
-
-[[package]]
 name = "peniko"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2349,14 +2435,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
-]
-
-[[package]]
-name = "phys-kit"
-version = "0.8.7"
-dependencies = [
- "paint-kit",
- "path-kit",
 ]
 
 [[package]]
@@ -2637,8 +2715,8 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 name = "render-conformance"
 version = "0.8.7"
 dependencies = [
- "paint-kit",
- "path-kit",
+ "fresco-paint-kit",
+ "fresco-path-kit",
 ]
 
 [[package]]
@@ -2704,13 +2782,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "scene-kit"
-version = "0.8.7"
-dependencies = [
- "path-kit",
 ]
 
 [[package]]
@@ -3016,16 +3087,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "text-kit"
-version = "0.8.7"
-dependencies = [
- "ab_glyph",
- "ab_glyph_rasterizer",
- "fontique",
- "parley",
-]
-
-[[package]]
 name = "theme-kit"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3075,15 +3136,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
-]
-
-[[package]]
-name = "three-kit"
-version = "0.8.7"
-dependencies = [
- "paint-kit",
- "path-kit",
- "render-conformance",
 ]
 
 [[package]]
@@ -3315,17 +3367,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
-name = "video-kit"
-version = "0.8.7"
-dependencies = [
- "audio-kit",
- "paint-kit",
- "scene-kit",
- "text-kit",
- "widget-kit",
-]
-
-[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3397,15 +3438,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "wave-kit"
-version = "0.8.7"
-dependencies = [
- "fresco-charts",
- "paint-kit",
- "video-kit",
 ]
 
 [[package]]
@@ -3538,44 +3570,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "widget-kit"
-version = "0.8.7"
-dependencies = [
- "a11y-kit",
- "accesskit",
- "accesskit_unix",
- "color-kit",
- "layout-kit",
- "paint-kit",
- "render-conformance",
- "scene-kit",
- "text-kit",
- "theme-kit",
- "ui-text-edit",
- "window-kit",
-]
-
-[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "window-kit"
-version = "0.8.7"
-dependencies = [
- "fresco-charts",
- "fx",
- "paint-kit",
- "path-kit",
- "scene-kit",
- "softbuffer",
- "widget-kit",
- "winit",
 ]
 
 [[package]]

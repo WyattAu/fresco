@@ -1,5 +1,5 @@
 [package]
-name = "three-kit"
+name = "fresco-three-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "3D foundation for the fresco game-engine stack: vector/matrix mat
 keywords = ["3d", "graphics", "rasterizer", "matrix"]
 categories = ["graphics", "mathematics", "rendering"]
 exclude = ["/target"]
+
+[lib]
+name = "three_kit"
 
 [dependencies]
 path-kit = { workspace = true }

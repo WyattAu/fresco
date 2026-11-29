@@ -1,5 +1,5 @@
 [package]
-name = "widget-kit"
+name = "fresco-widget-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "Retained widget layer for the fresco UI engine: model, focus chai
 keywords = ["widgets", "ui", "gui", "accessibility", "retained-mode"]
 categories = ["graphics", "gui"]
 exclude = ["/target"]
+
+[lib]
+name = "widget_kit"
 
 [dependencies]
 layout-kit = { workspace = true }

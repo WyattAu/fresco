@@ -1,5 +1,5 @@
 [package]
-name = "layout-kit"
+name = "fresco-layout-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,9 @@ exclude = ["/target"]
 
 [features]
 taffy = ["dep:taffy"]
+
+[lib]
+name = "layout_kit"
 
 [dependencies]
 taffy = { version = "0.7", optional = true, default-features = false, features = ["std", "taffy_tree", "flexbox"] }

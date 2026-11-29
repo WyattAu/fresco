@@ -1,5 +1,5 @@
 [package]
-name = "path-kit"
+name = "fresco-path-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "2D geometry for the fresco UI engine: beziers, adaptive flattenin
 keywords = ["geometry", "bezier", "graphics", "2d"]
 categories = ["graphics", "mathematics"]
 exclude = ["/target"]
+
+[lib]
+name = "path_kit"
 
 [dependencies]
 

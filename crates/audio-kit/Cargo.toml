@@ -1,5 +1,5 @@
 [package]
-name = "audio-kit"
+name = "fresco-audio-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ categories = ["multimedia::audio", "game-development"]
 exclude = ["/target"]
 
 [lib]
+name = "audio_kit"
 
 [dependencies]
 

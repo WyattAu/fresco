@@ -1,5 +1,5 @@
 [package]
-name = "paint-kit"
+name = "fresco-paint-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "CPU rasterization for the fresco UI engine: exact-coverage scanli
 keywords = ["rasterizer", "graphics", "2d", "rendering", "antialiasing"]
 categories = ["graphics", "rendering"]
 exclude = ["/target"]
+
+[lib]
+name = "paint_kit"
 
 [dependencies]
 path-kit = { workspace = true }

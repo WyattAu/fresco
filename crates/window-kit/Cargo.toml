@@ -1,5 +1,5 @@
 [package]
-name = "window-kit"
+name = "fresco-window-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,9 @@ exclude = ["/target"]
 [features]
 default = ["winit"]
 winit = ["dep:winit", "dep:softbuffer"]
+
+[lib]
+name = "window_kit"
 
 [dependencies]
 path-kit = { workspace = true }

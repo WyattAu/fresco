@@ -1,5 +1,5 @@
 [package]
-name = "phys-kit"
+name = "fresco-phys-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "Verlet particle physics for the fresco UI engine: ropes, cloth, a
 keywords = ["physics", "verlet", "simulation", "graphics"]
 categories = ["graphics", "mathematics", "simulation"]
 exclude = ["/target"]
+
+[lib]
+name = "phys_kit"
 
 [dependencies]
 path-kit = { workspace = true }

@@ -1,5 +1,5 @@
 [package]
-name = "anim-kit"
+name = "fresco-anim-kit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,9 @@ description = "Closed-form damped-spring animation for the fresco UI engine: no 
 keywords = ["animation", "spring", "easing", "graphics"]
 categories = ["graphics", "mathematics"]
 exclude = ["/target"]
+
+[lib]
+name = "anim_kit"
 
 [dependencies]
 
