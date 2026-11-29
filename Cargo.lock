@@ -2517,7 +2517,7 @@ dependencies = [
 [[package]]
 name = "plycore"
 version = "0.2.1"
-source = "git+https://github.com/WyattAu/plychart#651b4effa234a86365ef890cbeaf0124cd11d30a"
+source = "git+https://github.com/WyattAu/plychart#78ee15397d6ffdd7b72170027f5887457db5331f"
 dependencies = [
  "serde",
  "serde_json",
