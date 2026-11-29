@@ -2,7 +2,128 @@
 
 use crate::paint::Paint;
 use crate::raster::{build_edges, rasterize_polys};
-use crate::{Affine, FillRule, Rect, Surface, Vec2, premultiply};
+use crate::{Affine, FillRule, Path, Rect, Surface, Vec2, premultiply};
+
+/// The paint backend contract (ADR-0006 GP-1): the surface-operation
+/// surface a renderer backend implements. [`Painter`] (the
+/// exact-coverage CPU raster) is the reference implementation and
+/// the CI oracle; a GPU backend implements the same contract and
+/// must pass render-conformance parity against the CPU output.
+pub trait PaintBackend {
+    /// Push an axis-aligned clip (scissor); intersects the current.
+    fn push_clip(&mut self, rect: Rect);
+
+    /// Pop the last clip.
+    fn pop_clip(&mut self);
+
+    /// Active clip (empty rect means nothing draws).
+    fn clip(&self) -> Option<Rect>;
+
+    /// Flattening tolerance (device pixels).
+    fn tolerance(&self) -> f64;
+
+    /// Fill an axis-aligned rounded rect through the raster.
+    fn fill_round_rect(&mut self, surface: &mut Surface, rect: Rect, radius: f64, paint: &Paint);
+
+    /// Fill a rounded rect plus its drop shadow.
+    fn fill_shadow_round_rect(
+        &mut self,
+        surface: &mut Surface,
+        rect: Rect,
+        radius: f64,
+        sigma: f64,
+        color: [u8; 4],
+    );
+
+    /// Fill a path under a transform and fill rule.
+    fn fill_path(
+        &mut self,
+        surface: &mut Surface,
+        path: &Path,
+        transform: Affine,
+        rule: FillRule,
+        paint: &Paint,
+    );
+
+    /// Fill flattened polygons under a transform and fill rule.
+    fn fill_polys(
+        &mut self,
+        surface: &mut Surface,
+        polys: &[Poly],
+        transform: Affine,
+        rule: FillRule,
+        paint: &Paint,
+    );
+
+    /// Fill already-device-space polygon slices.
+    fn fill_slices(&mut self, surface: &mut Surface, polys: &[&[Vec2]], paint: &Paint);
+
+    /// Fill an axis-aligned rect (solid coverage).
+    fn fill_rect(&mut self, surface: &mut Surface, rect: Rect, paint: &Paint);
+}
+
+impl PaintBackend for Painter {
+    fn push_clip(&mut self, rect: Rect) {
+        Painter::push_clip(self, rect);
+    }
+
+    fn pop_clip(&mut self) {
+        Painter::pop_clip(self);
+    }
+
+    fn clip(&self) -> Option<Rect> {
+        Painter::clip(self)
+    }
+
+    fn tolerance(&self) -> f64 {
+        Painter::tolerance(self)
+    }
+
+    fn fill_round_rect(&mut self, surface: &mut Surface, rect: Rect, radius: f64, paint: &Paint) {
+        Painter::fill_round_rect(self, surface, rect, radius, paint);
+    }
+
+    fn fill_shadow_round_rect(
+        &mut self,
+        surface: &mut Surface,
+        rect: Rect,
+        radius: f64,
+        sigma: f64,
+        color: [u8; 4],
+    ) {
+        Painter::fill_shadow_round_rect(self, surface, rect, radius, sigma, color);
+    }
+
+    fn fill_path(
+        &mut self,
+        surface: &mut Surface,
+        path: &Path,
+        transform: Affine,
+        rule: FillRule,
+        paint: &Paint,
+    ) {
+        Painter::fill_path(self, surface, path, transform, rule, paint);
+    }
+
+    fn fill_polys(
+        &mut self,
+        surface: &mut Surface,
+        polys: &[Poly],
+        transform: Affine,
+        rule: FillRule,
+        paint: &Paint,
+    ) {
+        Painter::fill_polys(self, surface, polys, transform, rule, paint);
+    }
+
+    fn fill_slices(&mut self, surface: &mut Surface, polys: &[&[Vec2]], paint: &Paint) {
+        Painter::fill_slices(self, surface, polys, paint);
+    }
+
+    fn fill_rect(&mut self, surface: &mut Surface, rect: Rect, paint: &Paint) {
+        Painter::fill_rect(self, surface, rect, paint);
+    }
+}
 
 use path_kit::Poly;
 
