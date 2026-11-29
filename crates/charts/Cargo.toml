@@ -12,7 +12,7 @@ categories = ["graphics", "visualization"]
 [dependencies]
 paint-kit = { workspace = true }
 path-kit = { workspace = true }
-plycore = { git = "https://github.com/WyattAu/plychart", package = "plycore" }
+plycore = "0.2"
 
 [dev-dependencies]
 fx = { workspace = true }
