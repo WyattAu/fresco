@@ -15,11 +15,16 @@ exclude = ["/target"]
 
 [dependencies]
 
+[dependencies.cpal]
+version = "0.15"
+optional = true
+default-features = false
+
 [features]
 default = []
-# Output backend wiring (CPAL/AAudio) - future layer; the synth core
-# is backend-free and headless-testable.
-cpal = []
+# Real-device output backend (CPAL: ALSA on Linux). The synth core
+# and SilentSink remain backend-free and headless-testable.
+cpal = ["dep:cpal"]
 
 [lints.rust]
 missing_docs = "deny"

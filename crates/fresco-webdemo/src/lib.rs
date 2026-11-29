@@ -10,7 +10,7 @@
 
 use std::sync::Mutex;
 
-use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
+use paint_kit::{Painter, Surface};
 use widget_kit::{Size2D, WidgetColors, WidgetKind, WidgetTree, paint_tree};
 
 const WIDTH: usize = 240;

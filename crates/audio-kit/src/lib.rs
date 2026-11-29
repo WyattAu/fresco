@@ -300,6 +300,11 @@ pub fn write_wav(path: &std::path::Path, samples: &[f32], rate: u32) -> std::io:
     Ok(out.len() as u64)
 }
 
+#[cfg(feature = "cpal")]
+pub mod cpal_sink;
+#[cfg(feature = "cpal")]
+pub use cpal_sink::{CpalError, CpalSink, output_device_available};
+
 /// Mix two clips with weights (sums need not be 1.0; the result
 /// clamps to [-1, 1]). Lengths may differ - the output is the
 /// longer of the two.
