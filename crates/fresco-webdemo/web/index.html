@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>fresco on wasm (WEB-1)</title></head>
+<body style="background:#101018;color:#dde;font-family:monospace">
+<h3>fresco: widget panel rendered in wasm32</h3>
+<canvas id="c" width="240" height="140" style="border:1px solid #345;image-rendering:pixelated"></canvas>
+<p>frame FNV key: <span id="key">rendering...</span></p>
+<p>expected (native x86_64): <span id="expected">4521563516370899387</span></p>
+<p id="verdict">comparing...</p>
+<script>
+const EXPECTED = 14343832221684712148n;
+(async () => {
+  const res = await fetch('./fresco_webdemo.wasm');
+  const bytes = await res.arrayBuffer();
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const e = instance.exports;
+  const key = BigInt(e.fresco_webdemo_render());
+  const w = e.fresco_webdemo_width();
+  const h = e.fresco_webdemo_height();
+  const len = e.fresco_webdemo_frame_len();
+  const ptr = e.fresco_webdemo_frame_ptr();
+  const mem = new Uint8Array(e.memory.buffer, ptr, len);
+
+  // FNV-1a over the frame bytes, in JS.
+  let hash = 0xcbf29ce484222325n;
+  const PRIME = 0x100000001b3n;
+  for (const b of mem) {
+    hash ^= BigInt(b);
+    hash = (hash * PRIME) & 0xffffffffffffffffn;
+  }
+  document.getElementById('key').textContent = key.toString();
+  const ok = hash === key;
+  document.getElementById('verdict').textContent =
+    ok ? 'PASS: JS hash == wasm key (byte-exact)' : 'FAIL: JS hash != wasm key';
+  document.getElementById('verdict').style.color = ok ? '#7c7' : '#f77';
+
+  // Draw the frame: RGBA -> canvas ImageData.
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  img.data.set(mem.slice(0, w * h * 4));
+  ctx.putImageData(img, 0, 0);
+})();
+</script>
+</body>
+</html>

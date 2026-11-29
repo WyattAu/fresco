@@ -24,6 +24,7 @@ members = [
     "crates/wave-kit",
     "crates/image-fx",
     "crates/mesh-kit",
+    "crates/fresco-webdemo",
 ]
 
 [workspace.package]
@@ -38,7 +39,7 @@ path-kit = { path = "crates/path-kit", version = "0.8.7" }
 phys-kit = { path = "crates/phys-kit", version = "0.8.7" }
 fluid-kit = { path = "crates/fluid-kit", version = "0.8.7" }
 audio-kit = { path = "crates/audio-kit", version = "0.8.7" }
-fresco-charts = { path = "crates/charts" }
+fresco-charts = { path = "crates/charts", version = "0.8.7" }
 video-kit = { path = "crates/video-kit", version = "0.8.7" }
 charts = { path = "crates/charts", version = "0.8.7" }
 fresco-game = { path = "crates/fresco-game", version = "0.8.7" }

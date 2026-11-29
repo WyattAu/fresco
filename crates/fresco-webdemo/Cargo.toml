@@ -1,0 +1,29 @@
+[package]
+name = "fresco-webdemo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WEB-1 runtime demo: renders the widget panel into a static frame buffer for wasm32-unknown-unknown, exposing raw-ABI accessors for a zero-glue JS page"
+
+keywords = ["wasm", "demo", "render"]
+categories = ["graphics", "wasm"]
+exclude = ["/target"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+paint-kit = { workspace = true }
+widget-kit = { workspace = true }
+ui-text-edit = "0.1"
+
+[lints.rust]
+missing_docs = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

@@ -1019,6 +1019,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fresco-webdemo"
+version = "0.8.7"
+dependencies = [
+ "paint-kit",
+ "ui-text-edit",
+ "widget-kit",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
