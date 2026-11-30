@@ -18,7 +18,10 @@ publish = false
 paint-kit = { workspace = true }
 path-kit = { workspace = true }
 vello = "0.12"
-kurbo = "0.13"
+wgpu = "30"
+
+[dev-dependencies]
+image-fx = { workspace = true }
 
 [lints.rust]
 missing_docs = "deny"

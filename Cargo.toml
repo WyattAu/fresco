@@ -39,6 +39,8 @@ repository = "https://github.com/WyattAu/fresco"
 path-kit = { path = "crates/path-kit", package = "fresco-path-kit", version = "0.9.0-rc.1" }
 phys-kit = { path = "crates/phys-kit", package = "fresco-phys-kit", version = "0.9.0-rc.1" }
 fluid-kit = { path = "crates/fluid-kit", package = "fresco-fluid-kit", version = "0.9.0-rc.1" }
+image-fx = { path = "crates/image-fx", package = "fresco-image-fx", version = "0.9.0-rc.1" }
+fresco-paint-gpu-kit = { path = "crates/paint-gpu-kit", version = "0.9.0-rc.1" }
 audio-kit = { path = "crates/audio-kit", package = "fresco-audio-kit", version = "0.9.0-rc.1" }
 fresco-charts = { path = "crates/charts", package = "fresco-charts", version = "0.9.0-rc.1" }
 video-kit = { path = "crates/video-kit", package = "fresco-video-kit", version = "0.9.0-rc.1" }

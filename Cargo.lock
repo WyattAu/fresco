@@ -1240,10 +1240,11 @@ dependencies = [
 name = "fresco-paint-gpu-kit"
 version = "0.9.0-rc.1"
 dependencies = [
+ "fresco-image-fx",
  "fresco-paint-kit",
  "fresco-path-kit",
- "kurbo",
  "vello",
+ "wgpu",
 ]
 
 [[package]]
