@@ -1,0 +1,32 @@
+[package]
+name = "fresco-paint-gpu-kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "GPU paint backend for the fresco UI engine (ADR-0006 GP-2): Vello scene recording + wgpu offscreen rendering, parity-gated against the CPU reference"
+
+keywords = ["gpu", "vello", "rendering", "wgpu"]
+categories = ["graphics", "rendering::engine"]
+exclude = ["/target"]
+publish = false
+
+[lib]
+
+[dependencies]
+paint-kit = { workspace = true }
+path-kit = { workspace = true }
+vello = "0.12"
+wgpu = "30"
+pollster = "0.4"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
