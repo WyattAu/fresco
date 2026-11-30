@@ -62,7 +62,7 @@ present 7.3 ms at 60 fps; Pixel paint 0.8-0.9 ms; CPU stress envelope
 | | fresco | egui 0.37 | iced 0.14/0.15-dev | Slint 1.19 | Xilem/Masonry 0.4 | gpui (Zed) | Dioxus Native/Blitz |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Architecture | retained scene + damage tracking | immediate mode | Elm (messages) | declarative `.slint` language | SwiftUI-style views diffed into retained widgets | own retained model, own platform layer | HTML/CSS in Rust, Linebender stack |
-| Renderer | exact-coverage CPU raster (reference); Vello GPU planned (ADR-0004) | wgpu 30 (triangles) | wgpu 27/30, tiny-skia fallback, vello-cpu option | FemtoVG, Skia, Qt, software; experimental Vello | Vello + parley stack | own GPU renderer | Vello lineage, wgpu version skew (two at once) |
+| Renderer | exact-coverage CPU raster (reference); Vello GPU backend offscreen with a block-mean parity oracle (ADR-0006 GP-2); live present trigger-gated | wgpu 30 (triangles) | wgpu 27/30, tiny-skia fallback, vello-cpu option | FemtoVG, Skia, Qt, software; experimental Vello | Vello + parley stack | own GPU renderer | Vello lineage, wgpu version skew (two at once) |
 | GPU dependency for CI | none (headless, no GPU) | none for logic, wgpu for render | headless mode exists | none (software renderer) | GPU for rendering | yes | yes |
 | Render determinism | byte-exact, hash-pinned per frame over time | snapshot tests via kittest | snapshot/e2e testing, time travel | screenshot testing (tooling add-on) | not established (pre-1.0) | not published | not established |
 | Text | 3x5 micro-font + embedded DejaVu realfont; Parley behind a feature | system fonts via fontique, emoji rasterizers | cryoglyph | Fontique + Parley (unified 1.14) | Parley 0.6 + HarfRust shaping | cosmic-text | Parley |
@@ -74,9 +74,10 @@ present 7.3 ms at 60 fps; Pixel paint 0.8-0.9 ms; CPU stress envelope
 
 Ecosystem context (Rust GUI frameworks book, snapshot 2026-09-30):
 wgpu spans six major versions across frameworks (0.19.4 to 30.0.1);
-Dioxus Native links two at once. fresco sidesteps the skew by having no
-wgpu anywhere; the planned `paint-gpu-kit` localizes that pin when the
-ADR-0006 triggers fire.
+Dioxus Native links two at once. fresco's core render path stays
+wgpu-free; the offscreen `paint-gpu-kit` (GP-2) carries exactly one
+pin (wgpu 30 + vello 0.12) and stays out of the present path until
+the ADR-0006 triggers fire.
 
 ## Rust rendering engines
 
@@ -93,7 +94,7 @@ ADR-0006 triggers fire.
 | --- | --- | --- | --- | --- | --- | --- |
 | Language | Rust | C++, QML, Python bindings | C, Rust (gtk4-rs), others | Dart | Rust + web frontend | C#, XAML |
 | UI model | retained scene graph, Rust widgets | Qt Widgets + Qt Quick/QML scene graph | retained widget tree, CSS-adjacent theming | own widget system, everything renders itself | system webview + Rust core | own XAML-rendered |
-| Rendering | CPU raster reference; Vello planned | software raster + GPU scene graph (hardware-accelerated 2D in 6.11) | GPU (GSK) | Impeller (own engine) | browser engine | Skia |
+| Rendering | CPU raster reference; Vello GPU offscreen (parity-oracled) | software raster + GPU scene graph (hardware-accelerated 2D in 6.11) | GPU (GSK) | Impeller (own engine) | browser engine | Skia |
 | Determinism/testing | golden images + temporal corpus + headless CI, byte-exact | QML hot reload, test framework (commercial add-ons for GUI tests), no byte-exact render contract | no byte-exact contract | widget tests, golden files possible, no byte contract | web testing | no byte-exact contract |
 | Mobile | Android verified (API 26 S7); iOS unverified | Android supported (15/16 in 6.10); iOS supported | not a focus | its strongest tier | Tauri 2 mobile | iOS/Android support |
 | Embedded | unrestricted by license (no board support shipped) | the industry default; commercial | some | some (embedded Flutter exists) | no | no |
@@ -196,8 +197,10 @@ its dense-animation ceiling is known and recorded.
   today.
 - Accessibility: emission and an AccessKit bridge exist but are young;
   Qt, egui, and Flutter are years ahead.
-- GPU rendering: planned and doctrine-gated (ADR-0004/0006), not
-  shipped; blur and per-pixel effects have no fast path today.
+- GPU rendering: the offscreen backend is shipped with a block-mean
+  parity oracle (GP-2, verified on Vulkan); live windowed presentation
+  and blur/per-pixel fast paths remain trigger-gated
+  (ADR-0004/0006).
 - Web and iOS: the workspace compiles clean for
   wasm32-unknown-unknown (verified 2026-11-28: every crate through
   the app-support layer), but no browser runtime harness exists yet;

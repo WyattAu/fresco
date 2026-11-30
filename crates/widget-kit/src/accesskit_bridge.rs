@@ -65,7 +65,13 @@ fn walk(tree: &WidgetTree, current: Option<crate::WidgetRef>, built: &mut Vec<(N
     });
     let mut extra_ids: Vec<NodeId> = Vec::new();
     match &w.kind {
-        WidgetKind::Label { text, .. } => node.set_label(text.clone()),
+        WidgetKind::Label { text, .. } => {
+            // AccessKit contract: a Label-role node's text content is
+            // carried by `value`, not `label` (accesskit lib.rs docs;
+            // the atspi adapter reads value for Role::Label). The
+            // label field on a Label node yields an empty ATSPI Name.
+            node.set_value(text.clone());
+        }
         WidgetKind::Button { label, .. } => node.set_label(label.clone()),
         WidgetKind::Checkbox { label, checked } => {
             node.set_label(label.clone());

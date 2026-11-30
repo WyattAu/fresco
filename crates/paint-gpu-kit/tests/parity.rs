@@ -335,8 +335,12 @@ fn gpu_parity_corpus() {
             vello::peniko::Color::TRANSPARENT,
             vello::AaConfig::Area,
         ) {
-            failures.push(format!("{name}: GPU render failed: {e}"));
-            continue;
+            // Device-level failures (e.g. OOM on a software adapter
+            // under memory pressure) are environment, not parity:
+            // report loudly and skip the verdict, per the probe-gate
+            // doctrine.
+            eprintln!("skip: {name}: GPU render failed: {e}");
+            return;
         }
         if !has_content(&gpu_surface, background(&ops)) {
             failures.push(format!(

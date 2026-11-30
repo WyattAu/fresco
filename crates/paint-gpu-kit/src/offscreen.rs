@@ -38,6 +38,10 @@ pub struct OffscreenGpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     renderer: vello::Renderer,
+    /// Uncaptured wgpu errors land here (the default handler panics;
+    /// the oracles treat a device error as a skip, not a parity
+    /// verdict).
+    error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl OffscreenGpu {
@@ -92,6 +96,13 @@ impl OffscreenGpu {
             }
         }
         let (device, queue) = device.ok_or_else(|| GpuRenderError::NoAdapter(last_err.clone()))?;
+        let error_slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot_for_handler = std::sync::Arc::clone(&error_slot);
+        device.on_uncaptured_error(std::sync::Arc::new(move |e| {
+            if let Ok(mut slot) = slot_for_handler.lock() {
+                *slot = Some(format!("{e:?}"));
+            }
+        }));
         let renderer = vello::Renderer::new(
             &device,
             vello::RendererOptions {
@@ -106,6 +117,7 @@ impl OffscreenGpu {
             device,
             queue,
             renderer,
+            error_slot,
         })
     }
 
@@ -125,6 +137,9 @@ impl OffscreenGpu {
         base_color: vello::peniko::Color,
         antialiasing: vello::AaConfig,
     ) -> Result<(), GpuRenderError> {
+        if let Ok(mut slot) = self.error_slot.lock() {
+            *slot = None;
+        }
         let rect = surface.rect();
         let width = (rect.x1 as u32).max(1);
         let height = (rect.y1 as u32).max(1);
@@ -229,6 +244,11 @@ impl OffscreenGpu {
         }
         drop(data);
         buffer.unmap();
+        if let Ok(slot) = self.error_slot.lock()
+            && let Some(err) = slot.as_ref()
+        {
+            return Err(GpuRenderError::Device(err.clone()));
+        }
         Ok(())
     }
 }
