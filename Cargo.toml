@@ -24,6 +24,7 @@ members = [
     "crates/wave-kit",
     "crates/image-fx",
     "crates/mesh-kit",
+    "crates/paint-gpu-kit",
     "crates/fresco-webdemo",
 ]
 
