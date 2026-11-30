@@ -19,6 +19,7 @@ paint-kit = { workspace = true }
 path-kit = { workspace = true }
 vello = "0.12"
 wgpu = "30"
+pollster = "0.4"
 
 [dev-dependencies]
 image-fx = { workspace = true }
