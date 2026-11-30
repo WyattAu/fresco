@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.92.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - name: Install ALSA + fontconfig headers (audio/video features)
         run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
