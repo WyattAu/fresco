@@ -40,6 +40,10 @@ struct GameApp {
     window: Option<std::sync::Arc<Window>>,
     context: Option<softbuffer::Context<std::sync::Arc<Window>>>,
     surface: Option<softbuffer::Surface<std::sync::Arc<Window>, std::sync::Arc<Window>>>,
+    /// GP-4: GPU present path (FRESCO_GPU_PRESENT=1), softbuffer
+    /// fallback otherwise. `gpu_tried` prevents per-frame retries.
+    gpu: Option<window_kit::gpu_present::GpuPresent>,
+    gpu_tried: bool,
     scene_surface: Option<Surface>,
     scene_painter: Option<Painter>,
     screen: GameScreen,
@@ -73,6 +77,8 @@ impl Default for GameApp {
             window: None,
             context: None,
             surface: None,
+            gpu: None,
+            gpu_tried: false,
             scene_surface: None,
             scene_painter: None,
             screen: GameScreen::new(),
@@ -156,40 +162,45 @@ impl GameApp {
         // 0xAABBGGRR u32, upscaled logical -> physical
         // (nearest-neighbor). Take-and-restore: softbuffer Surface
         // is not Clone.
-        let Some(mut sb_surface) = self.surface.take() else {
-            return;
-        };
-        // Wayland requires the surface size be declared before the
-        // buffer is borrowed (NonZeroU32) - physical size.
-        let Ok(sw) = u32::try_from(wu) else {
-            self.surface = Some(sb_surface);
-            return;
-        };
-        let Ok(sh) = u32::try_from(hu) else {
-            self.surface = Some(sb_surface);
-            return;
-        };
-        let _ = sb_surface.resize(
-            std::num::NonZeroU32::new(sw).unwrap_or(std::num::NonZeroU32::MIN),
-            std::num::NonZeroU32::new(sh).unwrap_or(std::num::NonZeroU32::MIN),
-        );
-        let Ok(mut buffer) = sb_surface.buffer_mut() else {
-            println!("[fresco-game] buffer_mut failed");
-            self.surface = Some(sb_surface);
-            return;
-        };
-        // Blit via the shared window-kit helper: integer scales take
-        // the expand + row-repeat fast path (memcpy per row), other
-        // scales fall back to per-pixel nearest-neighbor.
-        if let Some(scene) = self.scene_surface.as_ref() {
-            window_kit::blit::blit_upscaled(scene, &mut buffer, sw as usize, sh as usize);
+        // GP-4: GPU present path (opt-in via FRESCO_GPU_PRESENT=1).
+        // First frame attempts device creation once; on failure the
+        // app falls back to softbuffer permanently.
+        if !self.gpu_tried {
+            self.gpu_tried = true;
+            if std::env::var_os("FRESCO_GPU_PRESENT").is_some()
+                && let Some(window) = self.window.clone()
+            {
+                match window_kit::gpu_present::GpuPresent::for_window(window) {
+                    Ok(g) => {
+                        println!("[fresco-game] present path: gpu");
+                        self.gpu = Some(g);
+                    }
+                    Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
+                }
+            }
         }
-        let present_start = std::time::Instant::now();
-        if let Some(e) = buffer.present().err() {
-            println!("[fresco-game] present failed: {e}");
+        let mut gpu_presented = false;
+        if let (Some(gpu), Some(scene)) = (self.gpu.as_mut(), self.scene_surface.as_ref()) {
+            let present_start = std::time::Instant::now();
+            gpu.resize(
+                u32::try_from(lwu).unwrap_or(1),
+                u32::try_from(lhu).unwrap_or(1),
+                u32::try_from(wu).unwrap_or(1),
+                u32::try_from(hu).unwrap_or(1),
+            );
+            let pres = gpu.present(scene.data());
+            self.present_us = present_start.elapsed().as_micros();
+            match pres {
+                Ok(()) => gpu_presented = true,
+                Err(e) => {
+                    println!("[fresco-game] gpu present failed, falling back: {e}");
+                    self.gpu = None;
+                }
+            }
         }
-        self.present_us = present_start.elapsed().as_micros();
-        self.surface = Some(sb_surface);
+        if !gpu_presented {
+            present_softbuffer(self, wu, hu);
+        }
 
         // Best-score bookkeeping: grow + persist only on change.
         if matches!(self.state, AppState::Game) {
@@ -636,6 +647,45 @@ mod android_entry {
             println!("[fresco-game] run failed: {e}");
         }
     }
+}
+
+/// The softbuffer present path (GP-4 fallback): blit the logical
+/// scene upscale and present, restoring the surface on the way out.
+fn present_softbuffer(app: &mut GameApp, wu: usize, hu: usize) {
+    let Some(mut sb_surface) = app.surface.take() else {
+        return;
+    };
+    // Wayland requires the surface size be declared before the
+    // buffer is borrowed (NonZeroU32) - physical size.
+    let Ok(sw) = u32::try_from(wu) else {
+        app.surface = Some(sb_surface);
+        return;
+    };
+    let Ok(sh) = u32::try_from(hu) else {
+        app.surface = Some(sb_surface);
+        return;
+    };
+    let _ = sb_surface.resize(
+        std::num::NonZeroU32::new(sw).unwrap_or(std::num::NonZeroU32::MIN),
+        std::num::NonZeroU32::new(sh).unwrap_or(std::num::NonZeroU32::MIN),
+    );
+    let Ok(mut buffer) = sb_surface.buffer_mut() else {
+        println!("[fresco-game] buffer_mut failed");
+        app.surface = Some(sb_surface);
+        return;
+    };
+    // Blit via the shared window-kit helper: integer scales take
+    // the expand + row-repeat fast path (memcpy per row), other
+    // scales fall back to per-pixel nearest-neighbor.
+    if let Some(scene) = app.scene_surface.as_ref() {
+        window_kit::blit::blit_upscaled(scene, &mut buffer, sw as usize, sh as usize);
+    }
+    let present_start = std::time::Instant::now();
+    if let Some(e) = buffer.present().err() {
+        println!("[fresco-game] present failed: {e}");
+    }
+    app.present_us = present_start.elapsed().as_micros();
+    app.surface = Some(sb_surface);
 }
 
 #[cfg(test)]

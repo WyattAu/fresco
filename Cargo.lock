@@ -1356,7 +1356,9 @@ dependencies = [
  "fresco-path-kit",
  "fresco-scene-kit",
  "fresco-widget-kit",
+ "pollster",
  "softbuffer",
+ "wgpu",
  "winit",
 ]
 

@@ -13,6 +13,7 @@ exclude = ["/target"]
 [features]
 default = ["winit"]
 winit = ["dep:winit", "dep:softbuffer"]
+gpu-present = ["dep:wgpu", "dep:pollster", "winit"]
 
 [lib]
 name = "window_kit"
@@ -23,6 +24,8 @@ paint-kit = { workspace = true }
 scene-kit = { workspace = true }
 winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
+wgpu = { version = "30", optional = true }
+pollster = { version = "0.4", optional = true }
 
 [dev-dependencies]
 widget-kit = { workspace = true }
