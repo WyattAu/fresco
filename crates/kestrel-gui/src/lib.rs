@@ -79,32 +79,59 @@ impl KestrelPanel {
     #[must_use]
     pub fn new() -> Self {
         let mut tree = WidgetTree::new();
-        let root = tree.push(WidgetKind::Column { gap: 12.0 });
+        // Root: full-viewport panel; content inside an inset frame so
+        // controls never touch the screen edge (same tracked finding
+        // as the fresco-game menu).
+        let root = tree.push(WidgetKind::Column { gap: 0.0 });
+        let top = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(top) {
+            w.fixed_height = Some(24.0);
+        }
+        tree.add_child(root, top);
+        let mid = tree.push(WidgetKind::Row { gap: 0.0 });
+        tree.add_child(root, mid);
+        let left = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(left) {
+            w.fixed_width = Some(18.0);
+        }
+        tree.add_child(mid, left);
+        let content = tree.push(WidgetKind::Column { gap: 12.0 });
+        tree.add_child(mid, content);
+        let right = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(right) {
+            w.fixed_width = Some(18.0);
+        }
+        tree.add_child(mid, right);
+        let bottom = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(bottom) {
+            w.fixed_height = Some(24.0);
+        }
+        tree.add_child(root, bottom);
         let title = tree.push(WidgetKind::Label {
             text: "kestrel".to_string(),
             px_size: 22.0,
         });
-        tree.add_child(root, title);
+        tree.add_child(content, title);
         let status = tree.push(WidgetKind::Label {
             text: "panel ready".to_string(),
             px_size: 14.0,
         });
-        tree.add_child(root, status);
+        tree.add_child(content, status);
         let best = tree.push(WidgetKind::Label {
             text: "best 0".to_string(),
             px_size: 14.0,
         });
-        tree.add_child(root, best);
+        tree.add_child(content, best);
         let refresh = tree.push(WidgetKind::Button {
             label: "Refresh".to_string(),
             action: 1,
         });
-        tree.add_child(root, refresh);
+        tree.add_child(content, refresh);
         let play = tree.push(WidgetKind::Button {
             label: "Play fresco game".to_string(),
             action: 2,
         });
-        tree.add_child(root, play);
+        tree.add_child(content, play);
         KestrelPanel {
             tree,
             colors: WidgetColors::default(),

@@ -30,6 +30,9 @@ softbuffer = "0.4"
 winit = { version = "0.30", features = ["android-native-activity"] }
 android-activity = "0.6"
 
+[dev-dependencies]
+render-conformance = { path = "../render-conformance" }
+
 [lints.rust]
 missing_docs = "deny"
 # The NativeActivity entry (android_main) requires #[unsafe(no_mangle)]

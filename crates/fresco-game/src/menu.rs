@@ -62,19 +62,47 @@ impl MenuScreen {
     #[must_use]
     pub fn new() -> Self {
         let mut tree = WidgetTree::new();
-        let root = tree.push(WidgetKind::Column { gap: 14.0 });
+        // Root: the full-viewport panel (background fill); content
+        // sits inside an inset frame so text and controls never touch
+        // the screen edge (tracked finding: menus rendered flush-left
+        // on phones, the status bar overlaying the title).
+        let root = tree.push(WidgetKind::Column { gap: 0.0 });
+        let top = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(top) {
+            w.fixed_height = Some(24.0);
+        }
+        tree.add_child(root, top);
+        let mid = tree.push(WidgetKind::Row { gap: 0.0 });
+        tree.add_child(root, mid);
+        let left = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(left) {
+            w.fixed_width = Some(18.0);
+        }
+        tree.add_child(mid, left);
+        let content = tree.push(WidgetKind::Column { gap: 14.0 });
+        tree.add_child(mid, content);
+        let right = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(right) {
+            w.fixed_width = Some(18.0);
+        }
+        tree.add_child(mid, right);
+        let bottom = tree.push(WidgetKind::Row { gap: 0.0 });
+        if let Some(w) = tree.widget_mut(bottom) {
+            w.fixed_height = Some(24.0);
+        }
+        tree.add_child(root, bottom);
         // ASCII-only strings: realfont covers them and the micro-font
         // fallback stays ASCII-safe.
         let title = tree.push(WidgetKind::Label {
             text: "fresco game".to_string(),
             px_size: 24.0,
         });
-        tree.add_child(root, title);
+        tree.add_child(content, title);
         let subtitle = tree.push(WidgetKind::Label {
             text: "pop targets - grab + fling balls".to_string(),
             px_size: 13.0,
         });
-        tree.add_child(root, subtitle);
+        tree.add_child(content, subtitle);
         let difficulty = tree.push(WidgetKind::Select {
             options: vec![
                 "Relaxed".to_string(),
@@ -84,17 +112,17 @@ impl MenuScreen {
             selected: 1,
             open: false,
         });
-        tree.add_child(root, difficulty);
+        tree.add_child(content, difficulty);
         let best = tree.push(WidgetKind::Label {
             text: "best 0".to_string(),
             px_size: 13.0,
         });
-        tree.add_child(root, best);
+        tree.add_child(content, best);
         let play = tree.push(WidgetKind::Button {
             label: "Play".to_string(),
             action: 1,
         });
-        tree.add_child(root, play);
+        tree.add_child(content, play);
         MenuScreen {
             tree,
             colors: WidgetColors::default(),

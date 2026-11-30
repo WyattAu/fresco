@@ -1211,6 +1211,7 @@ dependencies = [
  "fresco-three-kit",
  "fresco-widget-kit",
  "fresco-window-kit",
+ "render-conformance",
  "softbuffer",
  "winit",
 ]
