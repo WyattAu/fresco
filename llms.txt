@@ -40,7 +40,7 @@ plan; measured settings-tree means: CPU 5.7 ms, strip 60.5 ms - strip
 cost dominated by micro-font-as-1x1-fills). Shaped text (Parley 0.12
 with system fonts) is opt-in via the shaping/dlopen-fonts features;
 default labels use the embedded DejaVu realfont per-character path.
-GPU (Vello) is trigger-gated per ADR-0006; today the tree has no wgpu.
+GPU: paint-gpu-kit (Vello recording + wgpu-30 offscreen, byte-exact parity oracle) and window-kit::gpu_present (opt-in present path) ship in-tree; on-device Android present rides softbuffer until the device GPU path debug lands. ADR-0006.
 
 Commands: cargo test --workspace --all-features; cargo clippy --workspace
 --all-targets --all-features -- -D warnings (also +stable); cargo fmt --all
