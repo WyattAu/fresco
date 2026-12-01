@@ -22,8 +22,13 @@ vello_common = { version = "0.2", optional = true }
 default = []
 sparse-strip = ["dep:vello_cpu", "dep:vello_common"]
 
+[[bench]]
+name = "iai"
+harness = false
+
 [dev-dependencies]
 scene-kit = { workspace = true }
+iai-callgrind = "0.16"
 
 [lints.rust]
 missing_docs = "deny"

@@ -120,11 +120,16 @@ Recommendation: defer until a product needs it. Not scheduled.
 3. **Decision point**: EC-1 (public crates.io release) and GP-1
    (declare the T1 trigger) - both are estate-owner calls.
 4. **After**: GP ladder to GP-5, WEB-1, IP decision.
-5. **1.0 gate (decided 2026-11-30)**: 1.0 ships WITH GP-4 (wgpu
-   present) and GP-5 (blur/glass) - the ADR-0006 trigger gate is
-   superseded by owner decision for this scope; rc.2 lands first
-   (the label fix touched published widget-kit); the A53
-   measurement sweep feeds GP-4 sizing; iOS parked past 1.0.
+5. **1.0 gate (decided 2026-11-30, refined 2026-12-01)**: 1.0
+   ships WITH GP-4 (wgpu present) and GP-5 (blur/glass) - the
+   ADR-0006 trigger gate is superseded by owner decision for this
+   scope; rc.2 landed (v0.9.0-rc.2); Android ships the proven
+   softbuffer present - the Android GPU surface-lifecycle feature
+   (making GPU present viable on-device) is POST-1.0 (owner
+   confirmed 2026-12-01); the ledger restructure lands before 1.0;
+   release notes are announcement-grade; performance/allocation
+   evidence adopts the estate's iai benches (ADR-0022, algo-kit
+   pattern) + alloc-kit budget gates; iOS parked past 1.0.
 6. Continuous: every increment above extends the corpus; the estate
    notes record each closing commit.
 
