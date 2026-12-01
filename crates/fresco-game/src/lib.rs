@@ -44,6 +44,14 @@ struct GameApp {
     /// fallback otherwise. `gpu_tried` prevents per-frame retries.
     gpu: Option<window_kit::gpu_present::GpuPresent>,
     gpu_tried: bool,
+    /// Android surface-lifecycle self-heal: consecutive presents
+    /// slower than the starvation threshold trigger a surface
+    /// re-initialization; persistence after the re-init budget
+    /// drops to softbuffer permanently (the screen must never stay
+    /// black).
+    gpu_slow_streak: u32,
+    gpu_reinits: u32,
+    gpu_perm_off: bool,
     scene_surface: Option<Surface>,
     scene_painter: Option<Painter>,
     screen: GameScreen,
@@ -79,6 +87,9 @@ impl Default for GameApp {
             surface: None,
             gpu: None,
             gpu_tried: false,
+            gpu_slow_streak: 0,
+            gpu_reinits: 0,
+            gpu_perm_off: false,
             scene_surface: None,
             scene_painter: None,
             screen: GameScreen::new(),
@@ -178,7 +189,8 @@ impl GameApp {
             const FORCE_GPU_DEBUG: bool = false;
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
-                .unwrap_or(FORCE_GPU_DEBUG);
+                .unwrap_or(FORCE_GPU_DEBUG)
+                && !self.gpu_perm_off;
             if gpu_wanted && let Some(window) = self.window.clone() {
                 match window_kit::gpu_present::GpuPresent::for_window(window) {
                     Ok(g) => {
@@ -203,6 +215,36 @@ impl GameApp {
             match pres {
                 Ok(()) => {
                     gpu_presented = true;
+                    // Starvation signature: acquire blocking near the
+                    // 1s timeout (observed ~1_000_000us on Android
+                    // when the surface went stale). Three consecutive
+                    // slow presents -> re-initialize the surface;
+                    // persistence after the re-init budget -> permanent
+                    // softbuffer (never a black screen).
+                    if self.present_us > 300_000 {
+                        self.gpu_slow_streak += 1;
+                    } else {
+                        self.gpu_slow_streak = 0;
+                    }
+                    if self.gpu_slow_streak >= 3 {
+                        gpu_debug_line(&format!(
+                            "starvation: {} consecutive slow presents (last {}us); re-initializing gpu surface (re-init #{})",
+                            self.gpu_slow_streak,
+                            self.present_us,
+                            self.gpu_reinits + 1
+                        ));
+                        self.gpu = None;
+                        self.gpu_slow_streak = 0;
+                        if self.gpu_reinits < 2 {
+                            self.gpu_reinits += 1;
+                            self.gpu_tried = false;
+                        } else {
+                            self.gpu_perm_off = true;
+                            gpu_debug_line(
+                                "starvation persists after re-init budget: permanent softbuffer fallback",
+                            );
+                        }
+                    }
                     if self.frame.is_multiple_of(30) {
                         gpu_debug_line(&format!(
                             "frame {} gpu ok present {}us paint {}us",
