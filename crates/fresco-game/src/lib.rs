@@ -167,7 +167,17 @@ impl GameApp {
         // app falls back to softbuffer permanently.
         if !self.gpu_tried {
             self.gpu_tried = true;
-            if std::env::var_os("FRESCO_GPU_PRESENT").is_some()
+            // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
+            // Android stays on the proven softbuffer path until the
+            // device GPU path is debugged (2026-12-01 sweep: GPU-by-
+            // default rendered a black screen on the Pixel - the
+            // device surface path needs a focused session); desktop
+            // hosts opt in for the pacing comparison.
+            let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
+                .map(|v| v != "0")
+                .unwrap_or(false)
+                && !cfg!(target_os = "android");
+            if gpu_wanted
                 && let Some(window) = self.window.clone()
             {
                 match window_kit::gpu_present::GpuPresent::for_window(window) {
@@ -228,15 +238,16 @@ impl GameApp {
         }
         self.last_frame_at = Some(now);
         self.frame += 1;
-        // File-based pacing row: `frame,paint_us,fps_milli`. Flushed
-        // per row: a Freecess freeze or process kill would eat
-        // buffered rows.
+        // File-based pacing row: `frame,paint_us,present_us,fps_milli`.
+        // Flushed per row: a Freecess freeze or process kill would eat
+        // buffered rows. present_us is the GP-4 acceptance column.
         if let Some(pf) = self.pacing_file.as_mut() {
             use std::io::Write;
             let row = format!(
-                "{},{},{}\n",
+                "{},{},{},{}\n",
                 self.frame,
                 paint_us,
+                self.present_us,
                 u64::try_from((self.fps * 1000.0) as i64).unwrap_or(0)
             );
             let _ = pf.write_all(row.as_bytes());
