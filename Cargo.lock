@@ -1140,7 +1140,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "fresco-android"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "android-activity",
  "fresco-paint-kit",
@@ -1153,18 +1153,18 @@ dependencies = [
 
 [[package]]
 name = "fresco-anim-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 
 [[package]]
 name = "fresco-audio-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "cpal",
 ]
 
 [[package]]
 name = "fresco-charts"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-fx",
  "fresco-paint-kit",
@@ -1175,11 +1175,11 @@ dependencies = [
 
 [[package]]
 name = "fresco-ecs-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 
 [[package]]
 name = "fresco-fluid-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1189,7 +1189,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-fx"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-anim-kit",
  "fresco-paint-kit",
@@ -1199,7 +1199,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-game"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "android-activity",
  "fresco-audio-kit",
@@ -1218,28 +1218,28 @@ dependencies = [
 
 [[package]]
 name = "fresco-image-fx"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
 ]
 
 [[package]]
 name = "fresco-layout-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "taffy",
 ]
 
 [[package]]
 name = "fresco-mesh-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
 ]
 
 [[package]]
 name = "fresco-paint-gpu-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1250,7 +1250,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-paint-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-path-kit",
  "fresco-scene-kit",
@@ -1260,14 +1260,14 @@ dependencies = [
 
 [[package]]
 name = "fresco-path-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "criterion",
 ]
 
 [[package]]
 name = "fresco-phys-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1275,14 +1275,14 @@ dependencies = [
 
 [[package]]
 name = "fresco-scene-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-path-kit",
 ]
 
 [[package]]
 name = "fresco-text-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-three-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1301,7 +1301,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-video-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-audio-kit",
  "fresco-paint-kit",
@@ -1312,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-wave-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-charts",
  "fresco-paint-kit",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-webdemo"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-widget-kit",
@@ -1330,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-widget-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "a11y-kit",
  "accesskit",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-window-kit"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-charts",
  "fresco-fx",
@@ -1853,7 +1853,7 @@ dependencies = [
 
 [[package]]
 name = "kestrel-gui"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "android-activity",
  "fresco-audio-kit",
@@ -3033,7 +3033,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render-conformance"
-version = "0.9.0-rc.1"
+version = "0.9.0-rc.2"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",

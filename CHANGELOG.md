@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## 0.9.0-rc.2 (2026-12-01)
+
+The second release candidate: the parity roadmap's GPU ladder is
+complete (GP-1 through GP-5), accessibility is live-verified at the
+ATSPI contract level, and the device sweeps are current. 555
+workspace tests; byte-exact oracles on the CPU↔GPU boundary.
+
+- **GP-4 `fresco-paint-gpu-kit`** (unpublished, in-workspace):
+  Vello scene recording (GP-2.1), the wgpu-30 offscreen
+  render/readback harness with a byte-exact parity oracle (GP-3,
+  measured deltas ≤ 0.02 mean on Vulkan), and the window-kit wgpu
+  present path (integer-math NN upscale, byte-exact with the CPU
+  blit; `FRESCO_GPU_PRESENT=1`, softbuffer fallback).
+- **GP-5 effects**: `paint_kit::effects` - deterministic gaussian
+  kernel + region-clamped backdrop blur (corpus FNV-pinned
+  0x3a13f737) and the `glass_card` composite; the GPU pass consumes
+  the same kernel taps and the same integer blend formula
+  (`blend_rect_solid`), pixel-identical in the tolerance oracle.
+- **Accessibility**: Label-role nodes carry their text via the
+  AccessKit `value` field per contract - the live ATSPI walk shows
+  label Name populated (was empty). AK-3's machine verification is
+  complete; the ORCA-audible demo remains the human step.
+- **Menu safe-area insets**: fresco-game + kestrel-gui render with
+  proper margins on tall aspect ratios (was flush to the corner).
+- **Android**: fresh APK builds verified installed and launching on
+  a Pixel 10 Pro and a Galaxy A53 (Android 16).
+- 19 crates remain published at 0.8.7; the 0.9.0 line publishes at
+  1.0.0 (corpus clock ~2026-12-24).
+
 ## 0.8.7 (2026-11-26)
 
 Consolidates the 0.8.7 cycle (2026-11-15 through 2026-11-26): the game,
