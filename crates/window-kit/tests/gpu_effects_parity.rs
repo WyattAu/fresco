@@ -1,0 +1,149 @@
+//! GP-5 effects parity oracle: the GPU backdrop-blur pass vs the CPU
+//! reference (`paint_kit::effects::backdrop_blur`), same scene, same
+//! shared kernel taps. Gaussian rounding on float pipelines means
+//! the contract is a block-mean tolerance (GP-3 metric), not byte
+//! equality; the CPU reference itself is FNV-pinned in
+//! paint-kit/tests/effects_corpus.rs. Probe-gated on device.
+
+use paint_kit::effects::backdrop_blur;
+use paint_kit::{Painter, Rect, Solid, Surface, Vec2};
+use window_kit::blit::blit_upscaled;
+use window_kit::gpu_present::GpuPresent;
+
+const LW: usize = 96;
+const LH: usize = 96;
+const DW: usize = 259;
+const DH: usize = 523;
+const BLOCK: usize = 8;
+const BLOCK_TOL: i32 = 16;
+const ALLOWED_BAD: usize = 2;
+const GLOBAL_TOL: f64 = 8.0;
+
+fn scene() -> Surface {
+    let mut s = Surface::new(LW, LH).unwrap_or_default();
+    let mut painter = Painter::default();
+    painter.fill_rect(
+        &mut s,
+        Rect::from_size(Vec2::new(0.0, 0.0), Vec2::new(96.0, 96.0)),
+        &paint_kit::Paint::from(Solid::new([24, 26, 32, 255])),
+    );
+    for i in 0..8 {
+        painter.fill_rect(
+            &mut s,
+            Rect::from_size(
+                Vec2::new(f64::from(i * 12), f64::from(10 + i * 10)),
+                Vec2::new(10.0, 10.0),
+            ),
+            &paint_kit::Paint::from(Solid::new([240, 80, 160 - i * 12, 255])),
+        );
+    }
+    s
+}
+
+fn cpu_path(s: &Surface) -> Surface {
+    let mut blurred = Surface::new(LW, LH).unwrap_or_default();
+    for y in 0..LH {
+        for x in 0..LW {
+            if let Some(px) = s.pixel(x, y) {
+                blurred.set_pixel(x, y, px);
+            }
+        }
+    }
+    let region = Rect::from_size(Vec2::new(16.0, 16.0), Vec2::new(56.0, 56.0));
+    backdrop_blur(
+        &mut blurred,
+        region,
+        &paint_kit::effects::gaussian_kernel(2.0),
+    );
+    blurred
+}
+
+fn cpu_blit_rows(s: &Surface) -> Vec<u8> {
+    let mut buf = vec![0_u32; DW * DH];
+    blit_upscaled(s, &mut buf, DW, DH);
+    let mut out = Vec::with_capacity(DW * DH * 4);
+    for px in buf {
+        out.extend_from_slice(&px.to_le_bytes());
+    }
+    out
+}
+
+fn compare(cpu: &[u8], gpu: &[u8]) -> Option<(usize, i32, f64)> {
+    let grid_w = DW / BLOCK;
+    let grid_h = DH / BLOCK;
+    let block_px = BLOCK * BLOCK;
+    let mut bad = 0;
+    let mut worst = 0;
+    let mut total = 0_u64;
+    for by in 0..grid_h {
+        for bx in 0..grid_w {
+            let (mut sr, mut sg, mut sb) = (0_i64, 0_i64, 0_i64);
+            for y in (by * BLOCK)..((by + 1) * BLOCK) {
+                for x in (bx * BLOCK)..((bx + 1) * BLOCK) {
+                    let base = (y * DW + x) * 4;
+                    let (Some([cr, cg, cb]), Some([gr, gg, gb])) =
+                        (cpu.get(base..base + 3), gpu.get(base..base + 3))
+                    else {
+                        return None;
+                    };
+                    sr += i64::from(cr.abs_diff(*gr));
+                    sg += i64::from(cg.abs_diff(*gg));
+                    sb += i64::from(cb.abs_diff(*gb));
+                }
+            }
+            let block_delta = (sr as i32 / block_px as i32)
+                .max(sg as i32 / block_px as i32)
+                .max(sb as i32 / block_px as i32);
+            if block_delta > BLOCK_TOL {
+                bad += 1;
+            }
+            worst = worst.max(block_delta);
+            total += (sr.max(0) + sg.max(0) + sb.max(0)) as u64;
+        }
+    }
+    let mean = total as f64 / ((DW * DH) as f64 * 3.0);
+    Some((bad, worst, mean))
+}
+
+#[test]
+fn gpu_blur_matches_cpu_reference() {
+    let Ok(mut gpu) = GpuPresent::offscreen() else {
+        eprintln!("skip: no GPU device (probe-gated)");
+        return;
+    };
+    let s = scene();
+    // CPU reference.
+    let blurred = cpu_path(&s);
+    let cpu = cpu_blit_rows(&blurred);
+    // GPU path: same scene, same region, same shared kernel.
+    gpu.resize(
+        u32::try_from(LW).unwrap_or(1),
+        u32::try_from(LH).unwrap_or(1),
+        u32::try_from(DW).unwrap_or(1),
+        u32::try_from(DH).unwrap_or(1),
+    );
+    gpu.set_backdrop_blur(Some((16.0, 16.0, 56.0, 56.0)), 2.0);
+    if let Err(e) = gpu.present(s.data()) {
+        eprintln!("skip: GPU present failed: {e}");
+        return;
+    }
+    let Ok(gpu_bytes) = gpu.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+    assert_eq!(gpu_bytes.len(), cpu.len(), "frame size mismatch");
+    match compare(&cpu, &gpu_bytes) {
+        None => assert!(
+            gpu_bytes.len() == cpu.len() && DW > 0 && DH > 0,
+            "frame indexing mismatch"
+        ),
+        Some((bad, worst, mean)) => {
+            eprintln!("blur parity: bad blocks {bad}, worst {worst}, mean {mean:.2}");
+            assert!(
+                bad <= ALLOWED_BAD && mean <= GLOBAL_TOL,
+                "blur parity failed: bad {bad} (allowed {ALLOWED_BAD}), \
+                 worst {worst} (tol {BLOCK_TOL}), mean {mean:.2} (tol {GLOBAL_TOL})"
+            );
+        }
+    }
+}

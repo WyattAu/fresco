@@ -50,6 +50,57 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// The GP-5 blur program: two separable passes over a region of the
+/// logical scene, clamped at region edges (backdrop semantics),
+/// pass-through outside. Kernel taps arrive via a second uniform.
+const BLUR_SHADER: &str = r#"
+struct Region {
+    lw: u32,
+    lh: u32,
+    rx0: u32,
+    ry0: u32,
+    rx1: u32,
+    ry1: u32,
+    radius: u32,
+    horiz: u32,
+};
+@group(0) @binding(0) var<uniform> region: Region;
+@group(0) @binding(1) var<uniform> taps: array<vec4<f32>, 9>;
+@group(0) @binding(2) var src: texture_2d<f32>;
+
+@vertex
+fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+    var p = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -3.0),
+        vec2<f32>(3.0, 1.0),
+        vec2<f32>(-1.0, 1.0),
+    );
+    return vec4<f32>(p[vi], 0.0, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let dx = u32(pos.x);
+    let dy = u32(pos.y);
+    let inside = dx >= region.rx0 && dx < region.rx1 && dy >= region.ry0 && dy < region.ry1;
+    if !inside {
+        return textureLoad(src, vec2<u32>(dx, dy), 0);
+    }
+    let horiz = region.horiz == 1u;
+    var acc = vec3<f32>(0.0, 0.0, 0.0);
+    let n = i32(region.radius) * 2 + 1;
+    for (var k: i32 = 0; k < n; k = k + 1) {
+        let off = k - i32(region.radius);
+        let cx = clamp(i32(dx) + select(0, off, horiz), i32(region.rx0), i32(region.rx1) - 1);
+        let cy = clamp(i32(dy) + select(off, 0, horiz), i32(region.ry0), i32(region.ry1) - 1);
+        let c = textureLoad(src, vec2<u32>(u32(cx), u32(cy)), 0);
+        let w = taps[k / 4][k % 4];
+        acc = acc + vec3<f32>(c.r, c.g, c.b) * w;
+    }
+    return vec4<f32>(acc.r, acc.g, acc.b, 1.0);
+}
+"#;
+
 /// Errors from the GPU present path.
 #[derive(Debug)]
 pub enum GpuPresentError {
@@ -137,6 +188,30 @@ pub fn dims_bytes(lw: u32, lh: u32, dw: u32, dh: u32, bgra: bool) -> [u8; 20] {
     b
 }
 
+/// GP-5 backdrop-blur state: region in logical px, the shared
+/// gaussian kernel (paint_kit::effects::gaussian_kernel taps uploaded
+/// verbatim), ping-pong scene-size textures for the two separable
+/// passes, and the bind groups for H (scene -> pp_a) and V
+/// (pp_a -> pp_b).
+struct BlurState {
+    region: (f32, f32, f32, f32),
+    radius: u32,
+    // Ownership is load-bearing: the bind groups reference these
+    // resources; dropping them would invalidate the pipeline binds.
+    region_buf: wgpu::Buffer,
+    #[allow(dead_code)]
+    kernel_buf: wgpu::Buffer,
+    pipeline: wgpu::RenderPipeline,
+    #[allow(dead_code)]
+    pp_a: wgpu::Texture,
+    pp_a_view: wgpu::TextureView,
+    #[allow(dead_code)]
+    pp_b: wgpu::Texture,
+    pp_b_view: wgpu::TextureView,
+    bind_h: wgpu::BindGroup,
+    bind_v: wgpu::BindGroup,
+}
+
 /// GPU presenter for a window (or an offscreen target for the
 /// parity oracle). Holds device + queue + the upscale pipeline.
 pub struct GpuPresent {
@@ -157,6 +232,10 @@ pub struct GpuPresent {
     surface: Option<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration)>,
     /// Last offscreen render target (oracle readback source).
     oracle_tex: Option<wgpu::Texture>,
+    /// Blur bind layout (device-owned, created with the pipeline).
+    blur_layout: wgpu::BindGroupLayout,
+    /// GP-5 backdrop blur; `None` disables the pass.
+    blur: Option<BlurState>,
     /// Uncaptured errors land here instead of panicking.
     error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
@@ -171,6 +250,7 @@ impl GpuPresent {
         bgra: bool,
     ) -> Self {
         let pipeline = make_pipeline(&device, format);
+        let blur_layout = make_blur_layout(&device);
         let dims_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("fresco-gpu-dims"),
             size: 20,
@@ -210,6 +290,8 @@ impl GpuPresent {
             dims_dirty: false,
             surface,
             oracle_tex: None,
+            blur_layout,
+            blur: None,
             error_slot,
         }
     }
@@ -339,6 +421,130 @@ impl GpuPresent {
         self.dims_dirty = true;
     }
 
+    /// GP-5: enable/disable the backdrop-blur pass. `region` is in
+    /// logical pixels; the kernel comes from
+    /// `paint_kit::effects::gaussian_kernel(sigma)` - the exact taps
+    /// the CPU reference applies, so the GPU-vs-CPU oracle tolerances
+    /// cover 8-bit rounding only.
+    pub fn set_backdrop_blur(&mut self, region: Option<(f32, f32, f32, f32)>, sigma: f64) {
+        let Some((rx, ry, rw, rh)) = region else {
+            if self.blur.take().is_some() {
+                // Upscale reads the un-blurred scene again.
+                self.bind = make_bind(
+                    &self.device,
+                    &self.pipeline,
+                    &self.dims_buf,
+                    &self.scene_view,
+                );
+            }
+            return;
+        };
+        let kernel = paint_kit::effects::gaussian_kernel(sigma);
+        let radius = kernel.len().saturating_sub(1) / 2;
+        let mut taps = [0.0_f32; 36]; // 9 vec4 rows (WGSL uniform stride)
+        for (i, w) in kernel.iter().enumerate() {
+            if let Some(slot) = taps.get_mut(i) {
+                *slot = *w;
+            }
+        }
+        let mut taps_bytes = Vec::with_capacity(taps.len() * 4);
+        for t in taps {
+            taps_bytes.extend_from_slice(t.to_le_bytes().as_slice());
+        }
+        let region_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fresco-gpu-blur-region"),
+            size: 32,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let kernel_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fresco-gpu-blur-kernel"),
+            size: 144,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        self.queue.write_buffer(&kernel_buf, 0, &taps_bytes);
+        let pipeline = make_blur_pipeline(&self.device, &self.blur_layout);
+        let (pp_a, pp_a_view, pp_b, pp_b_view) = self.make_pingpong();
+        let bind_h = make_blur_bind(
+            &self.device,
+            &self.blur_layout,
+            &region_buf,
+            &kernel_buf,
+            &self.scene_view,
+        );
+        let bind_v = make_blur_bind(
+            &self.device,
+            &self.blur_layout,
+            &region_buf,
+            &kernel_buf,
+            &pp_a_view,
+        );
+        self.blur = Some(BlurState {
+            region: (rx, ry, rw, rh),
+            radius: u32::try_from(radius).unwrap_or(1),
+            region_buf,
+            kernel_buf,
+            pipeline,
+            pp_a,
+            pp_a_view,
+            pp_b,
+            pp_b_view,
+            bind_h,
+            bind_v,
+        });
+        // Upscale reads the blurred result.
+        self.bind = make_bind(
+            &self.device,
+            &self.pipeline,
+            &self.dims_buf,
+            &self.pp_b_view_of(),
+        );
+    }
+
+    /// Ping-pong textures at the current logical size.
+    #[allow(clippy::type_complexity)]
+    fn make_pingpong(
+        &self,
+    ) -> (
+        wgpu::Texture,
+        wgpu::TextureView,
+        wgpu::Texture,
+        wgpu::TextureView,
+    ) {
+        let make = |label: &str| {
+            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: self.scene_lw,
+                    height: self.scene_lh,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+            (tex, view)
+        };
+        let (a, av) = make("fresco-gpu-blur-pp-a");
+        let (b, bv) = make("fresco-gpu-blur-pp-b");
+        (a, av, b, bv)
+    }
+
+    /// The view the upscale pass should read (blurred when active).
+    fn pp_b_view_of(&self) -> wgpu::TextureView {
+        self.blur
+            .as_ref()
+            .map(|b| b.pp_b_view.clone())
+            .unwrap_or_else(|| self.scene_view.clone())
+    }
+
     /// Upload the logical scene and present one frame. Errors are
     /// checked, not panics (uncaptured wgpu errors land in the slot).
     ///
@@ -377,6 +583,98 @@ impl GpuPresent {
                 depth_or_array_layers: 1,
             },
         );
+        // GP-5: backdrop blur (two separable passes over the region;
+        // pass-through outside). Ping-pong preserves untouched texels
+        // via the shader's pass-through, so no seeding copies needed.
+        if let Some(blur) = self.blur.as_ref() {
+            let (rx, ry, rw, rh) = blur.region;
+            let rx0 = (rx.max(0.0).floor() as u32).min(self.scene_lw);
+            let ry0 = (ry.max(0.0).floor() as u32).min(self.scene_lh);
+            let rx1 = ((rx + rw).ceil() as u32).clamp(rx0, self.scene_lw);
+            let ry1 = ((ry + rh).ceil() as u32).clamp(ry0, self.scene_lh);
+            let mut encoder = self
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("fresco-gpu-blur"),
+                });
+            // Horizontal pass.
+            self.queue.write_buffer(
+                &blur.region_buf,
+                0,
+                &blur_region_bytes(
+                    [
+                        self.scene_lw,
+                        self.scene_lh,
+                        rx0,
+                        ry0,
+                        rx1,
+                        ry1,
+                        blur.radius,
+                    ],
+                    true,
+                ),
+            );
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fresco-gpu-blur-h"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &blur.pp_a_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&blur.pipeline);
+                pass.set_bind_group(0, &blur.bind_h, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            self.queue.submit(Some(encoder.finish()));
+            // Vertical pass.
+            let mut encoder = self
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("fresco-gpu-blur-v"),
+                });
+            self.queue.write_buffer(
+                &blur.region_buf,
+                0,
+                &blur_region_bytes(
+                    [
+                        self.scene_lw,
+                        self.scene_lh,
+                        rx0,
+                        ry0,
+                        rx1,
+                        ry1,
+                        blur.radius,
+                    ],
+                    false,
+                ),
+            );
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fresco-gpu-blur-v"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &blur.pp_b_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&blur.pipeline);
+                pass.set_bind_group(0, &blur.bind_v, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            self.queue.submit(Some(encoder.finish()));
+        }
         let mut frame_guard: Option<wgpu::SurfaceTexture> = None;
         let view = match self.surface.as_ref() {
             Some((surface, _config)) => {
@@ -623,6 +921,134 @@ fn make_bind(
             wgpu::BindGroupEntry {
                 binding: 1,
                 resource: wgpu::BindingResource::TextureView(scene_view),
+            },
+        ],
+    })
+}
+
+/// The blur uniform block: scene dims, integer region bounds
+/// (exclusive rx1/ry1), kernel radius, and the pass direction flag
+/// (8 × u32 = 32 bytes, little-endian).
+#[must_use]
+fn blur_region_bytes(dims: [u32; 7], horiz: bool) -> [u8; 32] {
+    let mut b = [0_u8; 32];
+    let [lw, lh, rx0, ry0, rx1, ry1, radius] = dims;
+    for (i, v) in [lw, lh, rx0, ry0, rx1, ry1, radius, u32::from(horiz)]
+        .into_iter()
+        .enumerate()
+    {
+        let off = i * 4;
+        if let Some(slot) = b.get_mut(off..off + 4) {
+            slot.copy_from_slice(v.to_le_bytes().as_slice());
+        }
+    }
+    b
+}
+
+/// The blur bind layout: region uniform + kernel taps + scene
+/// texture (non-filterable; texelFetch semantics).
+fn make_blur_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("fresco-gpu-blur-bind-layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(32),
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(144),
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    })
+}
+
+/// The separable blur pipeline over an Rgba8Unorm target.
+fn make_blur_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fresco-gpu-blur-shader"),
+        source: wgpu::ShaderSource::Wgsl(BLUR_SHADER.into()),
+    });
+    let pipe_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("fresco-gpu-blur-pipe-layout"),
+        bind_group_layouts: &[Some(layout)],
+        immediate_size: 0,
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("fresco-gpu-blur-pipeline"),
+        layout: Some(&pipe_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: None,
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: None,
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Bind region + kernel + source view for one blur pass.
+fn make_blur_bind(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    region_buf: &wgpu::Buffer,
+    kernel_buf: &wgpu::Buffer,
+    src_view: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("fresco-gpu-blur-bind"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: region_buf.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: kernel_buf.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(src_view),
             },
         ],
     })

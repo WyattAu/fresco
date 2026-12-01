@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 pub mod atlas;
+pub mod effects;
 pub mod paint;
 pub mod painter;
 pub mod raster;
