@@ -63,6 +63,11 @@ struct Region {
     ry1: u32,
     radius: u32,
     horiz: u32,
+    // Glass tint (0-255 channels, 0 alpha disables the composite).
+    tr: u32,
+    tg: u32,
+    tb: u32,
+    ta: u32,
 };
 @group(0) @binding(0) var<uniform> region: Region;
 @group(0) @binding(1) var<uniform> taps: array<vec4<f32>, 9>;
@@ -96,6 +101,26 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let c = textureLoad(src, vec2<u32>(u32(cx), u32(cy)), 0);
         let w = taps[k / 4][k % 4];
         acc = acc + vec3<f32>(c.r, c.g, c.b) * w;
+    }
+    // Glass tint composite (vertical pass only): PREMULTIPLIED
+    // src-over with the exact integer formula paint-kit
+    // blend_rect_solid uses, so both paths round identically.
+    if region.ta > 0u && !horiz {
+        let bi = vec3<u32>(
+            u32(acc.r * 255.0 + 0.5),
+            u32(acc.g * 255.0 + 0.5),
+            u32(acc.b * 255.0 + 0.5),
+        );
+        let inv = 255u - region.ta;
+        let r = (region.tr * 255u + bi.r * inv + 127u) / 255u;
+        let gg = (region.tg * 255u + bi.g * inv + 127u) / 255u;
+        let b = (region.tb * 255u + bi.b * inv + 127u) / 255u;
+        return vec4<f32>(
+            f32(r) / 255.0,
+            f32(gg) / 255.0,
+            f32(b) / 255.0,
+            1.0,
+        );
     }
     return vec4<f32>(acc.r, acc.g, acc.b, 1.0);
 }
@@ -196,6 +221,7 @@ pub fn dims_bytes(lw: u32, lh: u32, dw: u32, dh: u32, bgra: bool) -> [u8; 20] {
 struct BlurState {
     region: (f32, f32, f32, f32),
     radius: u32,
+    tint: [u8; 4],
     // Ownership is load-bearing: the bind groups reference these
     // resources; dropping them would invalidate the pipeline binds.
     region_buf: wgpu::Buffer,
@@ -236,6 +262,8 @@ pub struct GpuPresent {
     blur_layout: wgpu::BindGroupLayout,
     /// GP-5 backdrop blur; `None` disables the pass.
     blur: Option<BlurState>,
+    /// Tint for the next blur state (glass composite).
+    pending_tint: [u8; 4],
     /// Uncaptured errors land here instead of panicking.
     error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
@@ -292,6 +320,7 @@ impl GpuPresent {
             oracle_tex: None,
             blur_layout,
             blur: None,
+            pending_tint: [0, 0, 0, 0],
             error_slot,
         }
     }
@@ -427,6 +456,32 @@ impl GpuPresent {
     /// the CPU reference applies, so the GPU-vs-CPU oracle tolerances
     /// cover 8-bit rounding only.
     pub fn set_backdrop_blur(&mut self, region: Option<(f32, f32, f32, f32)>, sigma: f64) {
+        self.pending_tint = [0, 0, 0, 0];
+        self.set_blur_region(region, sigma);
+    }
+
+    /// GP-5 glass card: backdrop blur + translucent tint composite
+    /// over `region` (the CPU reference is
+    /// `paint_kit::effects::glass_card`). The app draws the card's
+    /// chrome on top via normal widget painting.
+    pub fn set_glass_card(
+        &mut self,
+        region: Option<(f32, f32, f32, f32)>,
+        sigma: f64,
+        tint: [u8; 4],
+    ) {
+        let a = u32::from(tint[3]);
+        self.pending_tint = [
+            ((u32::from(tint[0]) * a + 127) / 255) as u8,
+            ((u32::from(tint[1]) * a + 127) / 255) as u8,
+            ((u32::from(tint[2]) * a + 127) / 255) as u8,
+            tint[3],
+        ];
+        self.set_blur_region(region, sigma);
+    }
+
+    /// Shared blur-state builder for the public APIs.
+    fn set_blur_region(&mut self, region: Option<(f32, f32, f32, f32)>, sigma: f64) {
         let Some((rx, ry, rw, rh)) = region else {
             if self.blur.take().is_some() {
                 // Upscale reads the un-blurred scene again.
@@ -453,7 +508,7 @@ impl GpuPresent {
         }
         let region_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("fresco-gpu-blur-region"),
-            size: 32,
+            size: 48,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -483,6 +538,7 @@ impl GpuPresent {
         self.blur = Some(BlurState {
             region: (rx, ry, rw, rh),
             radius: u32::try_from(radius).unwrap_or(1),
+            tint: self.pending_tint,
             region_buf,
             kernel_buf,
             pipeline,
@@ -611,6 +667,7 @@ impl GpuPresent {
                         ry1,
                         blur.radius,
                     ],
+                    blur.tint,
                     true,
                 ),
             );
@@ -652,6 +709,7 @@ impl GpuPresent {
                         ry1,
                         blur.radius,
                     ],
+                    blur.tint,
                     false,
                 ),
             );
@@ -930,12 +988,31 @@ fn make_bind(
 /// (exclusive rx1/ry1), kernel radius, and the pass direction flag
 /// (8 × u32 = 32 bytes, little-endian).
 #[must_use]
-fn blur_region_bytes(dims: [u32; 7], horiz: bool) -> [u8; 32] {
-    let mut b = [0_u8; 32];
+fn blur_region_bytes(dims: [u32; 7], tint: [u8; 4], horiz: bool) -> [u8; 48] {
+    let mut b = [0_u8; 48];
     let [lw, lh, rx0, ry0, rx1, ry1, radius] = dims;
-    for (i, v) in [lw, lh, rx0, ry0, rx1, ry1, radius, u32::from(horiz)]
-        .into_iter()
-        .enumerate()
+    let tint_u = [
+        u32::from(tint[0]),
+        u32::from(tint[1]),
+        u32::from(tint[2]),
+        u32::from(tint[3]),
+    ];
+    for (i, v) in [
+        lw,
+        lh,
+        rx0,
+        ry0,
+        rx1,
+        ry1,
+        radius,
+        u32::from(horiz),
+        tint_u[0],
+        tint_u[1],
+        tint_u[2],
+        tint_u[3],
+    ]
+    .into_iter()
+    .enumerate()
     {
         let off = i * 4;
         if let Some(slot) = b.get_mut(off..off + 4) {
@@ -957,7 +1034,7 @@ fn make_blur_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(32),
+                    min_binding_size: wgpu::BufferSize::new(48),
                 },
                 count: None,
             },

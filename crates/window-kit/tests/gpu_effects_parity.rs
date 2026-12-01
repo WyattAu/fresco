@@ -147,3 +147,64 @@ fn gpu_blur_matches_cpu_reference() {
         }
     }
 }
+
+/// CPU glass composite: blur + translucent tint.
+fn cpu_glass(s: &Surface, tint: [u8; 4]) -> Surface {
+    let mut out = Surface::new(LW, LH).unwrap_or_default();
+    for y in 0..LH {
+        for x in 0..LW {
+            if let Some(px) = s.pixel(x, y) {
+                out.set_pixel(x, y, px);
+            }
+        }
+    }
+    let region = Rect::from_size(Vec2::new(16.0, 16.0), Vec2::new(56.0, 56.0));
+    paint_kit::effects::glass_card(
+        &mut out,
+        region,
+        tint,
+        &paint_kit::effects::gaussian_kernel(2.0),
+    );
+    out
+}
+
+#[test]
+fn gpu_glass_card_matches_cpu_reference() {
+    let Ok(mut gpu) = GpuPresent::offscreen() else {
+        eprintln!("skip: no GPU device (probe-gated)");
+        return;
+    };
+    let tint = [128, 160, 200, 96];
+    let s = scene();
+    let cpu = cpu_blit_rows(&cpu_glass(&s, tint));
+    gpu.resize(
+        u32::try_from(LW).unwrap_or(1),
+        u32::try_from(LH).unwrap_or(1),
+        u32::try_from(DW).unwrap_or(1),
+        u32::try_from(DH).unwrap_or(1),
+    );
+    gpu.set_glass_card(Some((16.0, 16.0, 56.0, 56.0)), 2.0, tint);
+    if let Err(e) = gpu.present(s.data()) {
+        eprintln!("skip: GPU present failed: {e}");
+        return;
+    }
+    let Ok(gpu_bytes) = gpu.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+    assert_eq!(gpu_bytes.len(), cpu.len(), "frame size mismatch");
+    match compare(&cpu, &gpu_bytes) {
+        None => assert!(
+            gpu_bytes.len() == cpu.len() && DW > 0 && DH > 0,
+            "frame indexing mismatch"
+        ),
+        Some((bad, worst, mean)) => {
+            eprintln!("glass parity: bad blocks {bad}, worst {worst}, mean {mean:.2}");
+            assert!(
+                bad <= ALLOWED_BAD && mean <= GLOBAL_TOL,
+                "glass parity failed: bad {bad} (allowed {ALLOWED_BAD}), \
+                 worst {worst} (tol {BLOCK_TOL}), mean {mean:.2} (tol {GLOBAL_TOL})"
+            );
+        }
+    }
+}

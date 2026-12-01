@@ -121,3 +121,35 @@ pub fn backdrop_blur(surface: &mut Surface, region: Rect, kernel: &[f32]) {
     separable_pass(surface, &mut scratch, &region, kernel, true);
     separable_pass(&scratch, surface, &region, kernel, false);
 }
+
+/// Glass card (CPU reference for the GP-5 GPU composite): backdrop
+/// blur over `region`, then a translucent `tint` blended straight-
+/// alpha over the blurred area. The app draws the card's chrome
+/// (label, border) on top via normal widget painting. Deterministic;
+/// corpus-pinnable.
+pub fn glass_card(surface: &mut Surface, region: Rect, tint: [u8; 4], kernel: &[f32]) {
+    backdrop_blur(surface, region, kernel);
+    if tint[3] == 0 {
+        return;
+    }
+    // The blend family takes PREMULTIPLIED colors (house convention:
+    // Solid::new premultiplies at construction). Premultiply here so
+    // the composite is standard src-over.
+    let a = u32::from(tint[3]);
+    let pm = [
+        (u32::from(tint[0]) * a + 127) / 255,
+        (u32::from(tint[1]) * a + 127) / 255,
+        (u32::from(tint[2]) * a + 127) / 255,
+    ];
+    let x0 = region.x0.max(0.0) as usize;
+    let y0 = region.y0.max(0.0) as usize;
+    let x1 = ((region.x1.ceil() as usize).min(surface.rect().x1 as usize)).max(x0);
+    let y1 = ((region.y1.ceil() as usize).min(surface.rect().y1 as usize)).max(y0);
+    surface.blend_rect_solid(
+        x0,
+        y0,
+        x1,
+        y1,
+        [pm[0] as u8, pm[1] as u8, pm[2] as u8, tint[3]],
+    );
+}
