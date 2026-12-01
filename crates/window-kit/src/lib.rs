@@ -22,6 +22,7 @@ pub mod backend;
 pub mod blit;
 pub mod clock;
 pub mod event;
+#[cfg(feature = "gpu-present")]
 pub mod gpu_present;
 pub mod input;
 pub mod inspector;
