@@ -177,9 +177,7 @@ impl GameApp {
                 .map(|v| v != "0")
                 .unwrap_or(false)
                 && !cfg!(target_os = "android");
-            if gpu_wanted
-                && let Some(window) = self.window.clone()
-            {
+            if gpu_wanted && let Some(window) = self.window.clone() {
                 match window_kit::gpu_present::GpuPresent::for_window(window) {
                     Ok(g) => {
                         println!("[fresco-game] present path: gpu");

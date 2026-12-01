@@ -19,7 +19,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install ALSA + fontconfig headers (audio/video features)
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        run: |
+        sudo apt-get update
+        sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
       - run: cargo check --workspace --all-features
       - run: cargo check --workspace --no-default-features
 
@@ -30,7 +33,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install ALSA + fontconfig headers (audio/video features)
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        run: |
+        sudo apt-get update
+        sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
       - run: cargo test --workspace --all-features
 
   clippy:
@@ -42,7 +48,10 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Install ALSA + fontconfig headers (audio/video features)
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        run: |
+        sudo apt-get update
+        sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   fmt:
@@ -61,7 +70,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.92.0
       - uses: Swatinem/rust-cache@v2
       - name: Install ALSA + fontconfig headers (audio/video features)
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        run: |
+        sudo apt-get update
+        sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+        pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
       # Default features only: opt-in features (shaping/atspi) carry
       # their own newer rust-version via the MSRV-aware resolver and
       # are gated by the modern-toolchain jobs.
