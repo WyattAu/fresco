@@ -169,14 +169,16 @@ impl GameApp {
             self.gpu_tried = true;
             // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
             // Android stays on the proven softbuffer path until the
-            // device GPU path is debugged (2026-12-01 sweep: GPU-by-
-            // default rendered a black screen on the Pixel - the
-            // device surface path needs a focused session); desktop
-            // hosts opt in for the pacing comparison.
+            // GPU surface lifecycle is handled (see the 2026-12-01
+            // debug session in the estate ledger: presents starve on
+            // a stale ANativeWindow after ~30 frames - acquiring
+            // blocks ~1s per frame with the screen black; the fix is
+            // surface re-creation on Android lifecycle/resized
+            // events, a feature task, not a flag flip).
+            const FORCE_GPU_DEBUG: bool = false;
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
-                .unwrap_or(false)
-                && !cfg!(target_os = "android");
+                .unwrap_or(FORCE_GPU_DEBUG);
             if gpu_wanted && let Some(window) = self.window.clone() {
                 match window_kit::gpu_present::GpuPresent::for_window(window) {
                     Ok(g) => {
@@ -199,8 +201,17 @@ impl GameApp {
             let pres = gpu.present(scene.data());
             self.present_us = present_start.elapsed().as_micros();
             match pres {
-                Ok(()) => gpu_presented = true,
+                Ok(()) => {
+                    gpu_presented = true;
+                    if self.frame.is_multiple_of(30) {
+                        gpu_debug_line(&format!(
+                            "frame {} gpu ok present {}us paint {}us",
+                            self.frame, self.present_us, paint_us
+                        ));
+                    }
+                }
                 Err(e) => {
+                    gpu_debug_line(&format!("frame {} gpu present ERR: {e}", self.frame));
                     println!("[fresco-game] gpu present failed, falling back: {e}");
                     self.gpu = None;
                 }
@@ -560,6 +571,7 @@ impl ApplicationHandler for GameApp {
 /// Fails when the event loop cannot start or the run loop exits
 /// with an error.
 pub fn run_desktop() -> Result<(), String> {
+    install_panic_hook();
     let event_loop = EventLoop::new().map_err(|e| format!("event loop: {e}"))?;
     event_loop
         .run_app(&mut GameApp::default())
@@ -570,6 +582,44 @@ pub fn run_desktop() -> Result<(), String> {
 /// [`PERSIST_DIR`] from `android_main`), desktop XDG state, env
 /// override wins for tests. Deliberately SEPARATE from the trace
 /// capture dir - persistence must not die with trace rotation.
+/// Append one line to gpu_debug.log in the persist dir (GP-4
+/// Android debug instrumentation; survives process death via
+/// immediate flush).
+fn gpu_debug_line(line: &str) {
+    // Android: the persist-dir fallback (HOME-based) resolves to a
+    // read-only path before PERSIST_DIR is set; use the known files
+    // dir directly.
+    let path = if cfg!(target_os = "android") {
+        std::path::PathBuf::from(
+            "/sdcard/Android/data/com.example.fresco_game/files/fresco-game/gpu_debug.log",
+        )
+    } else {
+        persist_dir().join("gpu_debug.log")
+    };
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        use std::io::Write;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let _ = writeln!(f, "{stamp} {line}");
+    }
+}
+
+/// Route Rust panics into gpu_debug.log so an Android crash is
+/// pullable (println does not reach logcat from am-start apps).
+fn install_panic_hook() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        gpu_debug_line(&format!("PANIC: {info}"));
+        default(info);
+    }));
+}
+
 #[must_use]
 fn persist_dir() -> std::path::PathBuf {
     if let Some(p) = std::env::var_os("PERSIST_DIR") {
@@ -640,6 +690,8 @@ mod android_entry {
     /// game shell; stdout routes to logcat.
     #[unsafe(no_mangle)]
     fn android_main(app: android_activity::AndroidApp) {
+        crate::install_panic_hook();
+        crate::gpu_debug_line("android_main: starting (GPU debug build)");
         println!("[fresco-game] android_main: starting game demo");
         // Persistence home: the app's internal data dir (private,
         // survives trace rotation).
