@@ -126,6 +126,19 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// How the last frame acquisition went (Android surface-lifecycle
+/// diagnostics: a starvation run shows Skip timeouts where real
+/// presents should be).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcquireOutcome {
+    /// Acquired and presented.
+    Presented,
+    /// Acquire timed out; frame skipped (path stays alive).
+    Timeout,
+    /// Window occluded; frame skipped.
+    Occluded,
+}
+
 /// Errors from the GPU present path.
 #[derive(Debug)]
 pub enum GpuPresentError {
@@ -266,6 +279,8 @@ pub struct GpuPresent {
     pending_tint: [u8; 4],
     /// Uncaptured errors land here instead of panicking.
     error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// How the most recent acquisition went.
+    last_acquire: AcquireOutcome,
 }
 
 impl GpuPresent {
@@ -321,6 +336,7 @@ impl GpuPresent {
             blur_layout,
             blur: None,
             pending_tint: [0, 0, 0, 0],
+            last_acquire: AcquireOutcome::Presented,
             error_slot,
         }
     }
@@ -402,6 +418,13 @@ impl GpuPresent {
             wgpu::TextureFormat::Rgba8Unorm,
             false,
         ))
+    }
+
+    /// How the most recent acquisition went (diagnostics: a
+    /// starvation run shows Timeout where Presented should be).
+    #[must_use]
+    pub fn last_acquire(&self) -> AcquireOutcome {
+        self.last_acquire
     }
 
     /// Resize the logical scene and the physical target. Cheap when
@@ -738,13 +761,23 @@ impl GpuPresent {
             Some((surface, _config)) => {
                 let frame = match surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(frame)
-                    | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                        self.last_acquire = AcquireOutcome::Presented;
+                        frame
+                    }
                     // Transient (timeout / occluded): skip this frame
                     // and keep the path alive, per the wgpu-30
                     // guidance ("skip the current frame and try
-                    // again later").
-                    wgpu::CurrentSurfaceTexture::Timeout
-                    | wgpu::CurrentSurfaceTexture::Occluded => return Ok(()),
+                    // again later") - but report it: a starvation run
+                    // is timeouts where real presents should be.
+                    wgpu::CurrentSurfaceTexture::Timeout => {
+                        self.last_acquire = AcquireOutcome::Timeout;
+                        return Ok(());
+                    }
+                    wgpu::CurrentSurfaceTexture::Occluded => {
+                        self.last_acquire = AcquireOutcome::Occluded;
+                        return Ok(());
+                    }
                     // Structural: config outdated (caller reconfigures
                     // on resize) or the surface/device is broken.
                     other => {

@@ -186,7 +186,7 @@ impl GameApp {
             // blocks ~1s per frame with the screen black; the fix is
             // surface re-creation on Android lifecycle/resized
             // events, a feature task, not a flag flip).
-            const FORCE_GPU_DEBUG: bool = false;
+            const FORCE_GPU_DEBUG: bool = true;
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
                 .unwrap_or(FORCE_GPU_DEBUG)
@@ -203,6 +203,7 @@ impl GameApp {
         }
         let mut gpu_presented = false;
         if let (Some(gpu), Some(scene)) = (self.gpu.as_mut(), self.scene_surface.as_ref()) {
+            let acquire = gpu.last_acquire();
             let present_start = std::time::Instant::now();
             gpu.resize(
                 u32::try_from(lwu).unwrap_or(1),
@@ -247,8 +248,8 @@ impl GameApp {
                     }
                     if self.frame.is_multiple_of(30) {
                         gpu_debug_line(&format!(
-                            "frame {} gpu ok present {}us paint {}us",
-                            self.frame, self.present_us, paint_us
+                            "frame {} gpu ok present {}us paint {}us acquire {:?}",
+                            self.frame, self.present_us, paint_us, acquire
                         ));
                     }
                 }
@@ -443,7 +444,24 @@ impl ApplicationHandler for GameApp {
             WindowEvent::RedrawRequested => {
                 self.paint_and_present();
             }
-            WindowEvent::Resized(_) => {
+            WindowEvent::Resized(size) => {
+                // Android lifecycle: the native surface is replaced as
+                // the window settles (insets, rotation) - the wgpu
+                // Surface binds to the OLD ANativeWindow and starves.
+                // Drop it; the next frame re-creates a fresh surface
+                // from the live window (2026-12-01 A53 session: this
+                // alone did not heal the starvation - frame 1 painted,
+                // then the acquire blocked indefinitely; kept for the
+                // lifecycle correctness it adds, the deeper fix needs
+                // Android graphics depth).
+                if self.gpu.is_some() {
+                    gpu_debug_line(&format!(
+                        "resized to {}x{}: dropping gpu surface for re-creation",
+                        size.width, size.height
+                    ));
+                    self.gpu = None;
+                    self.gpu_tried = false;
+                }
                 if let Some(window) = self.window.clone() {
                     window.request_redraw();
                 }
