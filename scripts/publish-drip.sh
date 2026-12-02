@@ -19,25 +19,20 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ORDER=(
-  fresco-anim-kit
-  fresco-audio-kit
-  fresco-ecs-kit
-  fresco-layout-kit
-  fresco-path-kit
-  fresco-phys-kit
   fresco-scene-kit
   fresco-text-kit
   fresco-paint-kit
+  fresco-phys-kit
   fresco-three-kit
-  fresco-video-kit
-  fresco-window-kit
-  fresco-charts
   fresco-fluid-kit
   fresco-fx
   fresco-image-fx
   fresco-mesh-kit
-  fresco-wave-kit
+  fresco-charts
+  fresco-window-kit
   fresco-widget-kit
+  fresco-video-kit
+  fresco-wave-kit
 )
 
 VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
@@ -64,11 +59,11 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 1
 fi
 
-echo "publishing 19 crates at $VERSION, gap ${GAP}s"
+echo "publishing ${#ORDER[@]} crates at $VERSION, gap ${GAP}s"
 i=0
 for c in "${ORDER[@]}"; do
   i=$((i + 1))
-  echo "[$i/19] publishing $c $VERSION"
+  echo "[$i/${#ORDER[@]}] publishing $c $VERSION"
   already=$(curl -s -A "fresco-release/1.0" "https://crates.io/api/v1/crates/$c" |
     python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])" 2>/dev/null || echo none)
   if [[ "$already" == "$VERSION" ]]; then
@@ -85,7 +80,7 @@ for c in "${ORDER[@]}"; do
     exit 1
   fi
   echo "  verified: $c $VERSION live"
-  if [[ $i -lt 19 ]]; then
+  if [[ $i -lt ${#ORDER[@]} ]]; then
     sleep "$GAP"
   fi
 done
