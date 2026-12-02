@@ -17,7 +17,7 @@ taffy = ["dep:taffy"]
 name = "layout_kit"
 
 [dependencies]
-taffy = { version = "0.7", optional = true, default-features = false, features = ["std", "taffy_tree", "flexbox"] }
+taffy = { version = "0.16", optional = true, default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 
 [lints.rust]
 missing_docs = "deny"
