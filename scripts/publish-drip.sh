@@ -69,6 +69,12 @@ i=0
 for c in "${ORDER[@]}"; do
   i=$((i + 1))
   echo "[$i/19] publishing fresco-$c $VERSION"
+  already=$(curl -s "https://crates.io/api/v1/crates/$c" |
+    python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])")
+  if [[ "$already" == "$VERSION" ]]; then
+    echo "  already live at $VERSION - skipping (resumable drip)"
+    continue
+  fi
   cargo publish -p "$c" --version "$VERSION"
   # Verify via the crates.io API before proceeding.
   sleep 10

@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## 1.0.0 (2026-12-02)
+
+The first stable release. The parity roadmap is fully executed: a
+corpus-pinned retained-mode UI engine with a byte-exact CPU reference
+raster, a GPU fast path verified pixel-identical against it, shaped
+bidi text with IME, contract-level accessibility delivered through
+ATSPI, deterministic media cores, and two-vendor on-device evidence.
+
+Highlights since 0.8.7:
+
+- **The GPU ladder (GP-1..GP-5)**: the PaintBackend contract trait,
+  Vello scene recording, a wgpu-30 offscreen harness with a
+  byte-exact parity oracle, the window-kit present path (integer-math
+  NN upscale, pixel-identical), and backdrop blur + glass with the
+  shared-kernel composite (blur FNV-pinned 0x3a13f737; tint composite
+  pixel-identical).
+- **Accessibility closed at the contract**: the AccessKit Label-role
+  value-field fix live-verified under a running screen reader; the
+  full tree walks with correct roles, names, and states.
+- **Measurement plane**: iai instruction benchmarks on the raster
+  core and effects (ADR-0022) and alloc-kit frame allocation budgets
+  (fill_rect is 0-alloc on the hot path).
+- **Two-vendor device evidence**: Pixel 10 Pro (Tensor) and Galaxy
+  A53 (Mali, Android 16) - menu safe-area insets, 33-70 fps pacing,
+  softbuffer present baseline 7.8ms, starvation self-heal verified on
+  both GPU vendors (the screen never stays black; the GPU path
+  self-heals to softbuffer on starvation).
+- **Release infrastructure**: semver-checked against the 0.8.7
+  baselines (19/19 no update required), publish pipeline scripted and
+  rehearsed, the chronological ledger index, and announcement-grade
+  release notes.
+
+19 crates publish at 1.0.0 in dependency order. The GPU backend
+`fresco-paint-gpu-kit` remains in-workspace (publishes when the
+on-device trigger fires); Android ships the software present path
+with the self-healing guarantee; iOS remains decision-gated.
+
 ## 0.9.0-rc.2 (2026-12-01)
 
 The second release candidate: the parity roadmap's GPU ladder is
