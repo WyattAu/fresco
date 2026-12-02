@@ -29,6 +29,7 @@ harness = false
 [dev-dependencies]
 scene-kit = { workspace = true }
 iai-callgrind = "0.16"
+alloc-kit = { git = "https://github.com/WyattAu/alloc-kit", branch = "main" }
 
 [lints.rust]
 missing_docs = "deny"

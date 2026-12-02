@@ -107,6 +107,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-kit"
+version = "0.1.0"
+source = "git+https://github.com/WyattAu/alloc-kit?branch=main#7909e46229f19bbff895797b2b6b32db2fe8870e"
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1282,6 +1287,7 @@ dependencies = [
 name = "fresco-paint-kit"
 version = "0.9.0-rc.2"
 dependencies = [
+ "alloc-kit",
  "fresco-path-kit",
  "fresco-scene-kit",
  "iai-callgrind",

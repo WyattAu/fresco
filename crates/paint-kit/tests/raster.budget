@@ -1,0 +1,6 @@
+# Frame allocation budgets for the paint-kit raster hot path
+# (ADR-0022, alloc-kit pattern). Measured 2026-12-01 on the corpus
+# scenes; re-pin only with a reviewed reference change.
+fill_rect max_allocs=0 max_live_bytes=0
+backdrop_blur max_allocs=2 max_live_bytes=0
+glass_card max_allocs=2 max_live_bytes=0
