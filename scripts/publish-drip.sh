@@ -68,9 +68,9 @@ echo "publishing 19 crates at $VERSION, gap ${GAP}s"
 i=0
 for c in "${ORDER[@]}"; do
   i=$((i + 1))
-  echo "[$i/19] publishing fresco-$c $VERSION"
-  already=$(curl -s "https://crates.io/api/v1/crates/$c" |
-    python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])")
+  echo "[$i/19] publishing $c $VERSION"
+  already=$(curl -s -A "fresco-release/1.0" "https://crates.io/api/v1/crates/$c" |
+    python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])" 2>/dev/null || echo none)
   if [[ "$already" == "$VERSION" ]]; then
     echo "  already live at $VERSION - skipping (resumable drip)"
     continue
@@ -78,8 +78,8 @@ for c in "${ORDER[@]}"; do
   cargo publish -p "$c" --version "$VERSION"
   # Verify via the crates.io API before proceeding.
   sleep 10
-  seen=$(curl -s "https://crates.io/api/v1/crates/$c" |
-    python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])")
+  seen=$(curl -s -A "fresco-release/1.0" "https://crates.io/api/v1/crates/$c" |
+    python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_version'])" 2>/dev/null || echo none)
   if [[ "$seen" != "$VERSION" ]]; then
     echo "FAILED: $c shows $seen on crates.io, expected $VERSION"
     exit 1
