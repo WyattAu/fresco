@@ -75,7 +75,7 @@ for c in "${ORDER[@]}"; do
     echo "  already live at $VERSION - skipping (resumable drip)"
     continue
   fi
-  cargo publish -p "$c" --version "$VERSION"
+  cargo publish -p "$c"
   # Verify via the crates.io API before proceeding.
   sleep 10
   seen=$(curl -s -A "fresco-release/1.0" "https://crates.io/api/v1/crates/$c" |
