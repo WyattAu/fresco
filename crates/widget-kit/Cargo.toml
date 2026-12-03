@@ -20,7 +20,7 @@ paint-kit = { workspace = true }
 text-kit = { workspace = true }
 theme-kit = "0.1.1"
 color-kit = "0.1"
-window-kit = { workspace = true, features = ["winit"] }
+
 a11y-kit = { git = "https://github.com/WyattAu/a11y-kit", version = "0.2.1" }
 ui-text-edit = "0.1"
 

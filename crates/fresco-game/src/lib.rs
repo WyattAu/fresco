@@ -484,7 +484,7 @@ impl ApplicationHandler for GameApp {
                 if matches!(self.state, AppState::Menu)
                     && event.state == winit::event::ElementState::Pressed
                 {
-                    use window_kit::event::NavKey;
+                    use widget_kit::NavKey;
                     use winit::keyboard::NamedKey;
                     match &event.logical_key {
                         winit::keyboard::Key::Named(NamedKey::Tab) => {

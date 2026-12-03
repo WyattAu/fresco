@@ -33,6 +33,7 @@ pub mod a11y;
 pub mod a11y_server;
 #[cfg(feature = "accesskit")]
 pub mod accesskit_bridge;
+pub mod event;
 pub mod render;
 pub mod theme;
 
@@ -53,13 +54,13 @@ pub use strip_renderer::StripListPainter;
 use layout_kit::engine::NodeStyle;
 
 // Re-exported: widget rects and sizes are layout geometry.
+pub use event::NavKey;
 pub use layout_kit::engine::{Rect2D, Size2D};
 use layout_kit::{Axis, FlowEngine, LayoutEngine};
 use std::vec::Vec;
 use text_kit::fake::FakeEngine;
 use text_kit::{FontId, ShapeQuery, TextEngine};
 use ui_text_edit::{StringBuffer, TextField as TextEditField};
-pub use window_kit::event::NavKey;
 
 /// Stable widget handle (index into the tree's arena).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

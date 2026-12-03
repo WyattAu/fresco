@@ -151,7 +151,7 @@ impl MenuScreen {
     /// Keyboard navigation (a11y): Tab/arrows move focus and step
     /// the select; Enter/Space activate the focused widget. Forwards
     /// to the tree's focus machinery.
-    pub fn key_nav(&mut self, key: window_kit::event::NavKey) {
+    pub fn key_nav(&mut self, key: widget_kit::NavKey) {
         self.tree.key_nav(key);
     }
 
@@ -262,7 +262,7 @@ mod tests {
     fn keyboard_activates_play() {
         let mut menu = MenuScreen::new();
         menu.resize(360, 740);
-        use window_kit::event::NavKey;
+        use widget_kit::NavKey;
         menu.key_nav(NavKey::Tab); // focus the difficulty select
         menu.key_nav(NavKey::Tab); // focus the Play button
         assert!(!menu.play_pressed(), "focus alone does not activate");
@@ -273,7 +273,7 @@ mod tests {
     /// Oracle: keyboard arrows step the focused difficulty select.
     #[test]
     fn keyboard_steps_difficulty() {
-        use window_kit::event::NavKey;
+        use widget_kit::NavKey;
         let mut menu = MenuScreen::new();
         menu.resize(360, 740);
         menu.key_nav(NavKey::Tab); // focus the select (first focusable)
