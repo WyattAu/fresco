@@ -186,7 +186,7 @@ impl GameApp {
             // blocks ~1s per frame with the screen black; the fix is
             // surface re-creation on Android lifecycle/resized
             // events, a feature task, not a flag flip).
-            const FORCE_GPU_DEBUG: bool = true;
+            const FORCE_GPU_DEBUG: bool = false;
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
                 .unwrap_or(FORCE_GPU_DEBUG)
@@ -216,6 +216,12 @@ impl GameApp {
             match pres {
                 Ok(()) => {
                     gpu_presented = true;
+                    if self.frame <= 10 {
+                        gpu_debug_line(&format!(
+                            "frame {} present end {}us acquire {:?}",
+                            self.frame, self.present_us, acquire
+                        ));
+                    }
                     // Starvation signature: acquire blocking near the
                     // 1s timeout (observed ~1_000_000us on Android
                     // when the surface went stale). Three consecutive

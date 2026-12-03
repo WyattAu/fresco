@@ -383,7 +383,11 @@ impl GpuPresent {
                 .copied()
                 .unwrap_or(wgpu::CompositeAlphaMode::Auto),
             view_formats: vec![],
-            desired_maximum_frame_latency: 2,
+            // Fifo depth 1: the starvation diagnosis showed acquires
+            // starving with frames never composited; the shallowest
+            // queue makes any compositor-vs-app disagreement visible
+            // as an immediate acquire timeout instead of a delay.
+            desired_maximum_frame_latency: 1,
         };
         surface.configure(&device, &config);
         Ok(Self::from_parts(
