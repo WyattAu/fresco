@@ -1110,6 +1110,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fleet-dash"
+version = "1.0.0"
+dependencies = [
+ "fresco-charts",
+ "fresco-paint-kit",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

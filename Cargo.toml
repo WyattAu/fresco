@@ -15,6 +15,7 @@ members = [
     "crates/anim-kit",
     "crates/scene-kit",
     "crates/layout-kit",
+    "crates/fleet-dash",
     "crates/paint-kit",
     "crates/paint-gpu-kit",
     "crates/window-kit",

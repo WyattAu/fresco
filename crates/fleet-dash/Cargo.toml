@@ -1,0 +1,26 @@
+[package]
+name = "fleet-dash"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The estate's fleet telemetry dashboard, built on the fresco 1.0 stack (the dogfood application)"
+
+keywords = ["dashboard", "telemetry", "fresco"]
+categories = ["graphics", "visualization"]
+publish = false
+
+[dependencies]
+fresco-charts = { workspace = true }
+paint-kit = { workspace = true }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
