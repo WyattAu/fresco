@@ -25,7 +25,7 @@ scene-kit = { workspace = true }
 winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
 wgpu = { version = "30", optional = true }
-pollster = { version = "0.4", optional = true }
+pollster = { version = "1.0", optional = true }
 widget-kit = { workspace = true }
 
 [dev-dependencies]

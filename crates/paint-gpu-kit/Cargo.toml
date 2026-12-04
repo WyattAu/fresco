@@ -19,7 +19,7 @@ paint-kit = { workspace = true }
 path-kit = { workspace = true }
 vello = "0.12"
 wgpu = "30"
-pollster = "0.4"
+pollster = "1.0"
 
 [lints.rust]
 missing_docs = "deny"
