@@ -67,3 +67,21 @@ pub fn present_series(rows: &[PacingRow]) -> Vec<f64> {
         .map(|r| r.present_us.unwrap_or(0) as f64 / 1000.0)
         .collect()
 }
+
+/// Append newly-seen rows to `existing` from a refreshed CSV read
+/// (the streaming-feed contract: the dashboard polls the pacing file
+/// periodically; rows with a frame ordinal greater than the last
+/// known frame are appended, repeats and rewinds are skipped).
+/// Deterministic.
+pub fn append_new_rows(existing: &mut Vec<PacingRow>, csv_text: &str) {
+    let mut last_frame = existing.last().map(|r| r.frame);
+    for row in read_pacing_csv(csv_text) {
+        if let Some(prev) = last_frame
+            && row.frame <= prev
+        {
+            continue;
+        }
+        last_frame = Some(row.frame);
+        existing.push(row);
+    }
+}

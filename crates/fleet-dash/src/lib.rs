@@ -76,3 +76,40 @@ pub fn render_pacing_panels(surface: &mut Surface, rows: &[PacingRow]) {
         );
     }
 }
+
+/// The live dashboard state: the accumulated pacing rows plus the
+/// streaming refresh contract. The windowed shell (session 2b) owns
+/// the winit loop and calls `refresh` on its data tick and `render`
+/// on its draw tick; the headless corpus test drives both directly.
+#[derive(Default)]
+pub struct PacingDashboard {
+    rows: Vec<PacingRow>,
+}
+
+impl PacingDashboard {
+    /// A dashboard starting from an initial CSV read (may be empty).
+    #[must_use]
+    pub fn new(initial_csv: &str) -> Self {
+        let mut dash = Self { rows: Vec::new() };
+        dash.refresh(initial_csv);
+        dash
+    }
+
+    /// Streaming refresh: append newly-seen rows from a fresh read of
+    /// the pacing file. Deterministic.
+    pub fn refresh(&mut self, csv_text: &str) {
+        feeds::append_new_rows(&mut self.rows, csv_text);
+    }
+
+    /// The accumulated rows (read-only access for tests and callers).
+    #[must_use]
+    pub fn rows(&self) -> &[PacingRow] {
+        &self.rows
+    }
+
+    /// Render the dashboard onto a surface. Deterministic for a given
+    /// row set.
+    pub fn render(&self, surface: &mut Surface) {
+        render_pacing_panels(surface, &self.rows);
+    }
+}
