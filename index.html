@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- wyattau-crate-site v1 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fresco | WyattAu Estate</title>
+<meta name="description" content="fresco">
+<link rel="canonical" href="https://fresco.wyattau.com/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "fresco",
+  "description": "fresco",
+  "url": "https://fresco.wyattau.com/",
+  "codeRepository": "https://github.com/WyattAu/fresco",
+  "programmingLanguage": "Rust",
+  "publisher": {
+    "@type": "Organization",
+    "name": "WyattAu"
+  }
+}
+</script>
+<style>
+:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--card:#161b22;--border:#30363d}
+@media (prefers-color-scheme: light){:root{--bg:#ffffff;--fg:#1f2328;--muted:#656d76;--accent:#0969da;--card:#f6f8fa;--border:#d0d7de}}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);line-height:1.6}
+main{max-width:52rem;margin:0 auto;padding:3rem 1.5rem}
+.estate{font-size:.85rem;color:var(--muted);margin-bottom:2rem}
+.estate a{color:var(--accent);text-decoration:none}
+h1{font-size:2.2rem;letter-spacing:-.02em;margin-bottom:.5rem}
+.tagline{color:var(--muted);font-size:1.15rem;margin-bottom:1.5rem}
+.badge{display:inline-block;font-size:.75rem;padding:.15rem .6rem;border:1px solid var(--border);border-radius:999px;color:var(--muted);vertical-align:middle;margin-left:.5rem}
+table{width:100%;border-collapse:collapse;margin:1.5rem 0;font-size:.95rem}
+th{text-align:left;color:var(--muted);font-weight:600;padding:.5rem .75rem;border-bottom:1px solid var(--border)}
+td{padding:.5rem .75rem;border-bottom:1px solid var(--border);vertical-align:top}
+td a{color:var(--accent);text-decoration:none}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.85rem;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:.15rem .4rem}
+pre{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1rem;overflow-x:auto;margin:1rem 0}
+pre code{background:none;border:none;padding:0}
+h2{font-size:1.3rem;margin-top:2rem;margin-bottom:.75rem}
+footer{border-top:1px solid var(--border);margin-top:3rem;padding-top:1.5rem;font-size:.9rem;color:var(--muted)}
+footer a{color:var(--accent);text-decoration:none;margin-right:1.2rem}
+.llms{margin-top:1rem;font-size:.85rem;color:var(--muted)}
+.llms a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<p class="estate">Part of the <a href="https://wyattsnotes.wyattau.com/">WyattAu estate</a> &middot; <a href="https://engineering-standards.wyattau.com/">engineering contract</a></p>
+<h1>fresco<span class="badge">support</span></h1>
+<p class="tagline">fresco</p>
+<h2>Crates</h2>
+<table><thead><tr><th>crate</th><th>version</th><th>description</th></tr></thead><tbody>
+<tr><td><a href='https://docs.rs/fresco-path-kit'>fresco-path-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-anim-kit'>fresco-anim-kit</a></td><td><code>1.0.0</code></td><td>Closed-form damped-spring animation for the fresco UI engine: no per-frame integration, frame-rate independent</td></tr>
+<tr><td><a href='https://docs.rs/fresco-layout-kit'>fresco-layout-kit</a></td><td><code>1.0.0</code></td><td>Incremental layout for the fresco UI engine: memoized measure caches and a single-axis flex solver</td></tr>
+<tr><td><a href='https://docs.rs/fresco-scene-kit'>fresco-scene-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-paint-kit'>fresco-paint-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-text-kit'>fresco-text-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-window-kit'>fresco-window-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-widget-kit'>fresco-widget-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-audio-kit'>fresco-audio-kit</a></td><td><code>1.0.0</code></td><td>Deterministic audio synthesis for the fresco stack: oscillator + envelope + clip generation, headless-testable; output backends live behind default-off features</td></tr>
+<tr><td><a href='https://docs.rs/fresco-charts'>fresco-charts</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-fx'>fresco-fx</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-video-kit'>fresco-video-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-wave-kit'>fresco-wave-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-image-fx'>fresco-image-fx</a></td><td><code>1.0.0</code></td><td>ImageMagick-class image operations on paint-kit surfaces: grayscale, invert, threshold, convolve, flip, rotate, resize, composite - deterministic and corpus-pinned</td></tr>
+<tr><td><a href='https://docs.rs/fresco-mesh-kit'>fresco-mesh-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-phys-kit'>fresco-phys-kit</a></td><td><code>1.0.0</code></td><td>Verlet particle physics for the fresco UI engine: ropes, cloth, and soft-body constraints, deterministic and headless-testable</td></tr>
+<tr><td><a href='https://docs.rs/fresco-ecs-kit'>fresco-ecs-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-three-kit'>fresco-three-kit</a></td><td><code>?</code></td><td></td></tr>
+<tr><td><a href='https://docs.rs/fresco-fluid-kit'>fresco-fluid-kit</a></td><td><code>?</code></td><td></td></tr>
+</tbody></table>
+<h2>Install</h2>
+<pre><code>cargo add fresco-path-kit
+cargo add fresco-anim-kit
+cargo add fresco-layout-kit
+cargo add fresco-scene-kit
+cargo add fresco-paint-kit
+cargo add fresco-text-kit
+cargo add fresco-window-kit
+cargo add fresco-widget-kit
+cargo add fresco-audio-kit
+cargo add fresco-charts
+cargo add fresco-fx
+cargo add fresco-video-kit
+cargo add fresco-wave-kit
+cargo add fresco-image-fx
+cargo add fresco-mesh-kit
+cargo add fresco-phys-kit
+cargo add fresco-ecs-kit
+cargo add fresco-three-kit
+cargo add fresco-fluid-kit</code></pre>
+<h2>Documentation</h2>
+<p>API reference for every crate is on <a href="https://docs.rs/">docs.rs</a> (linked per crate above). Source, issues, and releases live on <a href="https://github.com/WyattAu/fresco">GitHub</a>.</p>
+<footer>
+<a href="https://github.com/WyattAu/fresco">source</a>
+<a href="https://wyattsnotes.wyattau.com/">Wyatt's Notes</a>
+<a href="https://tools.wyattau.com/">tools</a>
+<a href="https://engineering-standards.wyattau.com/">standards</a>
+<p class="llms">Machine-readable index: <a href="/llms.txt">/llms.txt</a></p>
+</footer>
+</main>
+</body>
+</html>

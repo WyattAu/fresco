@@ -1,0 +1,32 @@
+# fresco
+
+> . Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+
+## Crates
+
+- [fresco-path-kit](https://docs.rs/fresco-path-kit): v?, 
+- [fresco-anim-kit](https://docs.rs/fresco-anim-kit): v1.0.0, Closed-form damped-spring animation for the fresco UI engine: no per-frame integration, frame-rate independent
+- [fresco-layout-kit](https://docs.rs/fresco-layout-kit): v1.0.0, Incremental layout for the fresco UI engine: memoized measure caches and a single-axis flex solver
+- [fresco-scene-kit](https://docs.rs/fresco-scene-kit): v?, 
+- [fresco-paint-kit](https://docs.rs/fresco-paint-kit): v?, 
+- [fresco-text-kit](https://docs.rs/fresco-text-kit): v?, 
+- [fresco-window-kit](https://docs.rs/fresco-window-kit): v?, 
+- [fresco-widget-kit](https://docs.rs/fresco-widget-kit): v?, 
+- [fresco-audio-kit](https://docs.rs/fresco-audio-kit): v1.0.0, Deterministic audio synthesis for the fresco stack: oscillator + envelope + clip generation, headless-testable; output backends live behind default-off features
+- [fresco-charts](https://docs.rs/fresco-charts): v?, 
+- [fresco-fx](https://docs.rs/fresco-fx): v?, 
+- [fresco-video-kit](https://docs.rs/fresco-video-kit): v?, 
+- [fresco-wave-kit](https://docs.rs/fresco-wave-kit): v?, 
+- [fresco-image-fx](https://docs.rs/fresco-image-fx): v1.0.0, ImageMagick-class image operations on paint-kit surfaces: grayscale, invert, threshold, convolve, flip, rotate, resize, composite - deterministic and corpus-pinned
+- [fresco-mesh-kit](https://docs.rs/fresco-mesh-kit): v?, 
+- [fresco-phys-kit](https://docs.rs/fresco-phys-kit): v1.0.0, Verlet particle physics for the fresco UI engine: ropes, cloth, and soft-body constraints, deterministic and headless-testable
+- [fresco-ecs-kit](https://docs.rs/fresco-ecs-kit): v?, 
+- [fresco-three-kit](https://docs.rs/fresco-three-kit): v?, 
+- [fresco-fluid-kit](https://docs.rs/fresco-fluid-kit): v?, 
+
+## Docs
+
+- [fresco site](https://fresco.wyattau.com/)
+- [Source](https://github.com/WyattAu/fresco)
+- [Wyatt's Notes hub](https://wyattsnotes.wyattau.com/)
+- [Estate tools](https://tools.wyattau.com/)
