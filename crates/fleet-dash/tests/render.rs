@@ -3,7 +3,7 @@
 //! with a reviewed panel change.
 
 use fleet_dash::{feeds, render_pacing_panels};
-use paint_kit::Surface;
+use paint_kit::{Painter, Surface};
 
 /// Standard FNV-1a 32-bit over bytes.
 fn fnv(bytes: &[u8]) -> u32 {
@@ -60,4 +60,35 @@ fn legacy_three_column_rows_parse() {
     assert_eq!(rows.len(), 2);
     let first = rows.first().map(|r| (r.frame, r.present_us));
     assert_eq!(first, Some((1, None)), "legacy rows carry no present_us");
+}
+
+#[test]
+fn status_overlay_changes_frame_and_stays_deterministic() {
+    let rows = feeds::read_pacing_csv(&sample_csv());
+    let mut base = Surface::new(640, 400).unwrap_or_default();
+    let mut with_overlay = Surface::new(640, 400).unwrap_or_default();
+    render_pacing_panels(&mut base, &rows);
+    let mut painter = Painter::default();
+    render_pacing_panels(&mut with_overlay, &rows);
+
+    let lines = [
+        "estate status".to_string(),
+        "\u{2713} ssh ok".to_string(),
+        "\u{2713} opencode.jsonc valid".to_string(),
+        "\u{2717} tailscale not enrolled".to_string(),
+    ];
+    fleet_dash::render_status_overlay(&mut with_overlay, &mut painter, &lines);
+
+    // Deterministic: the same overlay twice, byte-identical.
+    let mut again = Surface::new(640, 400).unwrap_or_default();
+    render_pacing_panels(&mut again, &rows);
+    fleet_dash::render_status_overlay(&mut again, &mut painter, &lines);
+    assert_eq!(
+        with_overlay.data(),
+        again.data(),
+        "overlay must be deterministic"
+    );
+
+    // The overlay must CHANGE the frame (labels draw over the charts).
+    assert_ne!(with_overlay.data(), base.data(), "overlay drew nothing");
 }

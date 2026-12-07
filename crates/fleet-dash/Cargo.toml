@@ -16,6 +16,7 @@ window-kit = { workspace = true, features = ["winit"] }
 winit = "0.30"
 fresco-charts = { workspace = true }
 paint-kit = { workspace = true }
+widget-kit = { workspace = true }
 
 [lints.rust]
 missing_docs = "deny"

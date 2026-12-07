@@ -8,6 +8,7 @@
 //! out - the corpus test pins the composed frame.
 
 pub mod feeds;
+pub mod panels;
 
 use fresco_charts::{BarChart, ChartFx, Sparkline};
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
@@ -112,4 +113,14 @@ impl PacingDashboard {
     pub fn render(&self, surface: &mut Surface) {
         render_pacing_panels(surface, &self.rows);
     }
+}
+
+/// Render the status overlay: feed lines as labels over the current
+/// frame (transparent root; charts stay visible beneath). The lines
+/// come from an estate text feed (sys-check output captured to a
+/// file, the discovery index). Deterministic.
+pub fn render_status_overlay(surface: &mut Surface, painter: &mut Painter, lines: &[String]) {
+    let tree = panels::status_lines_tree(lines);
+    let colors = panels::overlay_colors();
+    widget_kit::paint_tree(&tree, surface, painter, &colors);
 }
