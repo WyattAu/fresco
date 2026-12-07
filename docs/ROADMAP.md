@@ -130,6 +130,14 @@ Recommendation: defer until a product needs it. Not scheduled.
    release notes are announcement-grade; performance/allocation
    evidence adopts the estate's iai benches (ADR-0022, algo-kit
    pattern) + alloc-kit budget gates; iOS parked past 1.0.
+   **Post-1.0 (2026-12-07)**: the GPU present path VERIFIED ON DEVICE
+   - 1221 frames presented through wgpu on Mali-G57 (A53), menu on
+   screen, insets intact; historical "starvation" sessions
+   root-caused to the lock screen withholding composition (both GPU
+   vendors; the shipped self-heal handles it). Acceptance measured:
+   present 7.3ms GPU vs 7.8ms softbuffer at the upscale workload
+   (parity - the collapse requires GPU-side scene painting, pulled
+   by evidence for 1.1+).
 6. Continuous: every increment above extends the corpus; the estate
    notes record each closing commit.
 
