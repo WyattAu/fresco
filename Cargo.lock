@@ -1115,6 +1115,8 @@ version = "1.0.0"
 dependencies = [
  "fresco-charts",
  "fresco-paint-kit",
+ "fresco-window-kit",
+ "winit",
 ]
 
 [[package]]
