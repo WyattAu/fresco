@@ -30,4 +30,4 @@ indexing_slicing = "deny"
 [dev-dependencies]
 path-kit = { workspace = true }
 paint-kit = { workspace = true }
-render-conformance = { path = "../render-conformance" }
+render-conformance = { path = "../render-conformance", version = "1.0.0" }

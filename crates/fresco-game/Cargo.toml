@@ -31,7 +31,7 @@ winit = { version = "0.30", features = ["android-native-activity"] }
 android-activity = "0.6"
 
 [dev-dependencies]
-render-conformance = { path = "../render-conformance" }
+render-conformance = { path = "../render-conformance", version = "1.0.0" }
 
 [lints.rust]
 missing_docs = "deny"

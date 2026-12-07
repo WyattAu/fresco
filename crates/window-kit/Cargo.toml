@@ -31,7 +31,7 @@ widget-kit = { workspace = true }
 [dev-dependencies]
 paint-kit = { workspace = true }
 fx = { workspace = true }
-fresco-charts = { path = "../charts" }
+fresco-charts = { path = "../charts", version = "1.0.0" }
 
 [lints.rust]
 missing_docs = "deny"
