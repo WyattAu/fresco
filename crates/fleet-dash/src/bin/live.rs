@@ -47,7 +47,19 @@ impl FleetSink {
                     .unwrap_or_default();
                 home.join(".local/state/fresco-game/pacing.csv")
             });
-        let status_path = std::env::var_os("FRESCO_DASH_STATUS_FILE").map(PathBuf::from);
+        let status_path = std::env::var_os("FRESCO_DASH_STATUS_FILE")
+            .map(PathBuf::from)
+            .or_else(|| {
+                // Android: the app's external files dir is the adb-
+                // pushable status feed location.
+                if cfg!(target_os = "android") {
+                    Some(PathBuf::from(
+                        "/sdcard/Android/data/com.example.fleet_dash/files/status.txt",
+                    ))
+                } else {
+                    None
+                }
+            });
         Self {
             dash: PacingDashboard::default(),
             feed_path,

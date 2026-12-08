@@ -10,8 +10,6 @@
 //! directory. The sim itself is deterministic under a fixed timestep;
 //! see the `game` module oracles.
 
-use std::time::{Duration, Instant};
-
 pub mod atlas;
 pub mod game;
 pub mod menu;
@@ -45,7 +43,7 @@ struct GameApp {
     /// GP-4: GPU present path (FRESCO_GPU_PRESENT=1), softbuffer
     /// fallback otherwise. `gpu_tried` prevents per-frame retries.
     gpu: Option<window_kit::gpu_present::GpuPresent>,
-    gpu_last_init: Option<Instant>,
+    gpu_session_failed: bool,
     gpu_fast_seen: bool,
     /// Android surface-lifecycle self-heal: consecutive presents
     /// slower than the starvation threshold trigger a surface
@@ -87,7 +85,7 @@ impl Default for GameApp {
             context: None,
             surface: None,
             gpu: None,
-            gpu_last_init: None,
+            gpu_session_failed: false,
             gpu_fast_seen: false,
             gpu_slow_streak: 0,
             scene_surface: None,
@@ -184,26 +182,33 @@ impl GameApp {
         // episode (re-creation heals it - verified on Mali); a
         // surface that never went fast is retried on the same
         // cooldown (an environment change may revive it).
-        const FORCE_GPU_DEBUG: bool = false;
-        const GPU_RETRY_COOLDOWN: Duration = Duration::from_secs(30);
-        let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
-            .map(|v| v != "0")
-            .unwrap_or(FORCE_GPU_DEBUG);
-        let cooldown_elapsed = self
-            .gpu_last_init
-            .is_none_or(|t| t.elapsed() >= GPU_RETRY_COOLDOWN);
-        if gpu_wanted
-            && cooldown_elapsed
-            && let Some(window) = self.window.clone()
-        {
-            self.gpu_last_init = Some(Instant::now());
-            gpu_debug_line("gpu init attempt (cooldown elapsed)");
-            match window_kit::gpu_present::GpuPresent::for_window(window) {
-                Ok(g) => {
-                    println!("[fresco-game] present path: gpu");
-                    self.gpu = Some(g);
+        // The window-attachment exclusion (proven on both vendors, the
+        // 2026-12-07 session): one ANativeWindow, one presenting
+        // backend per process. Once softbuffer takes the window, the
+        // GPU path stays off for this session (a re-attach PANICS in
+        // wgpu-hal with ERROR_NATIVE_WINDOW_IN_USE_KHR); relaunch
+        // retries GPU on a fresh window binding.
+        if !self.gpu_session_failed {
+            self.gpu_session_failed = true;
+            // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
+            // Android ships the proven softbuffer present; the GPU
+            // path is desktop-opt-in until its on-device ergonomics
+            // (the lock-screen composition withhold + the staleness
+            // episodes) are productized.
+            const FORCE_GPU_DEBUG: bool = false;
+            let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
+                .map(|v| v != "0")
+                .unwrap_or(FORCE_GPU_DEBUG)
+                && !self.gpu_session_failed;
+            if gpu_wanted && let Some(window) = self.window.clone() {
+                gpu_debug_line("gpu init attempt (first window binding)");
+                match window_kit::gpu_present::GpuPresent::for_window(window) {
+                    Ok(g) => {
+                        println!("[fresco-game] present path: gpu");
+                        self.gpu = Some(g);
+                    }
+                    Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
                 }
-                Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
             }
         }
         let mut gpu_presented = false;
@@ -228,8 +233,10 @@ impl GameApp {
                         ));
                     }
                     // Staleness detection: slow presents streak. A
-                    // fast frame clears both the streak and the
-                    // fast-since-reinit marker.
+                    // fast frame clears it; persistence means the
+                    // surface went stale -> permanent softbuffer for
+                    // this session (the window-attachment exclusion:
+                    // re-attaching wgpu to the live window PANICS).
                     if self.present_us > 300_000 {
                         self.gpu_slow_streak += 1;
                     } else {
@@ -238,7 +245,7 @@ impl GameApp {
                     }
                     if self.gpu_slow_streak >= 3 {
                         gpu_debug_line(&format!(
-                            "stale gpu surface dropped ({} consecutive slow presents, last {}us, fast since re-init: {}); re-created at the next cooldown",
+                            "stale gpu surface dropped ({} consecutive slow presents, last {}us, fast since re-init: {}); softbuffer for this session; relaunch retries GPU",
                             self.gpu_slow_streak, self.present_us, self.gpu_fast_seen
                         ));
                         self.gpu = None;
@@ -459,7 +466,6 @@ impl ApplicationHandler for GameApp {
                         size.width, size.height
                     ));
                     self.gpu = None;
-                    self.gpu_last_init = None;
                 }
                 if let Some(window) = self.window.clone() {
                     window.request_redraw();
