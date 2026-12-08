@@ -138,6 +138,14 @@ Recommendation: defer until a product needs it. Not scheduled.
    present 7.3ms GPU vs 7.8ms softbuffer at the upscale workload
    (parity - the collapse requires GPU-side scene painting, pulled
    by evidence for 1.1+).
+
+   **Post-1.0 roadmap (2026-12-08, owner decisions)**: the sequence is
+   fleet-dash completion -> fresco-mcp (an MCP server exposing render/
+   corpus/verify tools to agents - the agent-native form of the
+   determinism identity) -> 1.1 GPU-side scene painting. Browser
+   present (wasm32 windowed) is a confirmed want and stays on the
+   roadmap behind those. Widget breadth follows the dogfood consumer;
+   dependency migrations (taffy 0.16, pollster 1.0) run one per cycle.
 6. Continuous: every increment above extends the corpus; the estate
    notes record each closing commit.
 
