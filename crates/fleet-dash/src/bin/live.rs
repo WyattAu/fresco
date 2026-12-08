@@ -19,11 +19,19 @@ use window_kit::winit_backend::WinitRunner;
 /// Data-tick period: the pacing feed is re-read once per second.
 const FEED_POLL: Duration = Duration::from_secs(1);
 
+/// Status-poll period: the estate status file is re-read at the
+/// same 1 Hz cadence as the pacing feed.
+const STATUS_POLL: Duration = Duration::from_secs(1);
+
 struct FleetSink {
     dash: PacingDashboard,
     feed_path: PathBuf,
+    status_path: Option<PathBuf>,
     last_feed_poll: Option<Instant>,
+    last_status_poll: Option<Instant>,
+    status_lines: Vec<String>,
     surface: paint_kit::Surface,
+    painter: paint_kit::Painter,
     last_dims: (usize, usize),
     frames: u64,
     refreshes: u64,
@@ -39,11 +47,16 @@ impl FleetSink {
                     .unwrap_or_default();
                 home.join(".local/state/fresco-game/pacing.csv")
             });
+        let status_path = std::env::var_os("FRESCO_DASH_STATUS_FILE").map(PathBuf::from);
         Self {
             dash: PacingDashboard::default(),
             feed_path,
+            status_path,
             last_feed_poll: None,
+            last_status_poll: None,
+            status_lines: Vec::new(),
             surface: paint_kit::Surface::new(640, 400).unwrap_or_default(),
+            painter: paint_kit::Painter::default(),
             last_dims: (0, 0),
             frames: 0,
             refreshes: 0,
@@ -63,6 +76,26 @@ impl FleetSink {
                 self.refreshes += 1;
             }
         }
+        self.poll_status();
+    }
+
+    /// Status tick: re-read the estate status file (missing file = no
+    /// overlay; the lines render over the charts) on its own 1 Hz
+    /// cadence.
+    fn poll_status(&mut self) {
+        if self
+            .last_status_poll
+            .is_some_and(|t| t.elapsed() < STATUS_POLL)
+        {
+            return;
+        }
+        self.last_status_poll = Some(Instant::now());
+        let Some(path) = self.status_path.as_ref() else {
+            return;
+        };
+        if let Ok(text) = std::fs::read_to_string(path) {
+            self.status_lines = text.lines().map(str::to_string).collect();
+        }
     }
 }
 
@@ -78,6 +111,13 @@ impl EventSink for FleetSink {
                     self.surface = paint_kit::Surface::new(w, h).unwrap_or_default();
                 }
                 self.dash.render(&mut self.surface);
+                if !self.status_lines.is_empty() {
+                    fleet_dash::render_status_overlay(
+                        &mut self.surface,
+                        &mut self.painter,
+                        &self.status_lines,
+                    );
+                }
                 let _ = present.present(window.id(), phys.width, phys.height, self.surface.data());
                 self.frames += 1;
                 if self.frames.is_multiple_of(120) {

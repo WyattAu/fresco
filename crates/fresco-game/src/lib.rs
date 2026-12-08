@@ -10,6 +10,8 @@
 //! directory. The sim itself is deterministic under a fixed timestep;
 //! see the `game` module oracles.
 
+use std::time::{Duration, Instant};
+
 pub mod atlas;
 pub mod game;
 pub mod menu;
@@ -43,15 +45,14 @@ struct GameApp {
     /// GP-4: GPU present path (FRESCO_GPU_PRESENT=1), softbuffer
     /// fallback otherwise. `gpu_tried` prevents per-frame retries.
     gpu: Option<window_kit::gpu_present::GpuPresent>,
-    gpu_tried: bool,
+    gpu_last_init: Option<Instant>,
+    gpu_fast_seen: bool,
     /// Android surface-lifecycle self-heal: consecutive presents
     /// slower than the starvation threshold trigger a surface
     /// re-initialization; persistence after the re-init budget
     /// drops to softbuffer permanently (the screen must never stay
     /// black).
     gpu_slow_streak: u32,
-    gpu_reinits: u32,
-    gpu_perm_off: bool,
     scene_surface: Option<Surface>,
     scene_painter: Option<Painter>,
     screen: GameScreen,
@@ -86,10 +87,9 @@ impl Default for GameApp {
             context: None,
             surface: None,
             gpu: None,
-            gpu_tried: false,
+            gpu_last_init: None,
+            gpu_fast_seen: false,
             gpu_slow_streak: 0,
-            gpu_reinits: 0,
-            gpu_perm_off: false,
             scene_surface: None,
             scene_painter: None,
             screen: GameScreen::new(),
@@ -173,32 +173,37 @@ impl GameApp {
         // 0xAABBGGRR u32, upscaled logical -> physical
         // (nearest-neighbor). Take-and-restore: softbuffer Surface
         // is not Clone.
-        // GP-4: GPU present path (opt-in via FRESCO_GPU_PRESENT=1).
-        // First frame attempts device creation once; on failure the
-        // app falls back to softbuffer permanently.
-        if !self.gpu_tried {
-            self.gpu_tried = true;
-            // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
-            // Android stays on the proven softbuffer path until the
-            // GPU surface lifecycle is handled (see the 2026-12-01
-            // debug session in the estate ledger: presents starve on
-            // a stale ANativeWindow after ~30 frames - acquiring
-            // blocks ~1s per frame with the screen black; the fix is
-            // surface re-creation on Android lifecycle/resized
-            // events, a feature task, not a flag flip).
-            const FORCE_GPU_DEBUG: bool = false;
-            let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
-                .map(|v| v != "0")
-                .unwrap_or(FORCE_GPU_DEBUG)
-                && !self.gpu_perm_off;
-            if gpu_wanted && let Some(window) = self.window.clone() {
-                match window_kit::gpu_present::GpuPresent::for_window(window) {
-                    Ok(g) => {
-                        println!("[fresco-game] present path: gpu");
-                        self.gpu = Some(g);
-                    }
-                    Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
+        // GP-4: GPU present path with the staleness self-heal
+        // (FRESCO_GPU_PRESENT=1 opts in; Android ships softbuffer).
+        // Surface policy (the 2026-12-07 A53 characterization): a
+        // stale surface is detected as 3 consecutive presents slower
+        // than 300ms (the starvation signature) and RE-CREATED at the
+        // next cooldown tick (30s); between re-creations the frames
+        // run softbuffer, so the screen never stays black. A surface
+        // that produced fast frames then starved is a staleness
+        // episode (re-creation heals it - verified on Mali); a
+        // surface that never went fast is retried on the same
+        // cooldown (an environment change may revive it).
+        const FORCE_GPU_DEBUG: bool = false;
+        const GPU_RETRY_COOLDOWN: Duration = Duration::from_secs(30);
+        let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
+            .map(|v| v != "0")
+            .unwrap_or(FORCE_GPU_DEBUG);
+        let cooldown_elapsed = self
+            .gpu_last_init
+            .is_none_or(|t| t.elapsed() >= GPU_RETRY_COOLDOWN);
+        if gpu_wanted
+            && cooldown_elapsed
+            && let Some(window) = self.window.clone()
+        {
+            self.gpu_last_init = Some(Instant::now());
+            gpu_debug_line("gpu init attempt (cooldown elapsed)");
+            match window_kit::gpu_present::GpuPresent::for_window(window) {
+                Ok(g) => {
+                    println!("[fresco-game] present path: gpu");
+                    self.gpu = Some(g);
                 }
+                Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
             }
         }
         let mut gpu_presented = false;
@@ -216,41 +221,29 @@ impl GameApp {
             match pres {
                 Ok(()) => {
                     gpu_presented = true;
-                    if self.frame <= 10 {
+                    if self.frame <= 10 || self.present_us > 300_000 {
                         gpu_debug_line(&format!(
                             "frame {} present end {}us acquire {:?}",
                             self.frame, self.present_us, acquire
                         ));
                     }
-                    // Starvation signature: acquire blocking near the
-                    // 1s timeout (observed ~1_000_000us on Android
-                    // when the surface went stale). Three consecutive
-                    // slow presents -> re-initialize the surface;
-                    // persistence after the re-init budget -> permanent
-                    // softbuffer (never a black screen).
+                    // Staleness detection: slow presents streak. A
+                    // fast frame clears both the streak and the
+                    // fast-since-reinit marker.
                     if self.present_us > 300_000 {
                         self.gpu_slow_streak += 1;
                     } else {
                         self.gpu_slow_streak = 0;
+                        self.gpu_fast_seen = true;
                     }
                     if self.gpu_slow_streak >= 3 {
                         gpu_debug_line(&format!(
-                            "starvation: {} consecutive slow presents (last {}us); re-initializing gpu surface (re-init #{})",
-                            self.gpu_slow_streak,
-                            self.present_us,
-                            self.gpu_reinits + 1
+                            "stale gpu surface dropped ({} consecutive slow presents, last {}us, fast since re-init: {}); re-created at the next cooldown",
+                            self.gpu_slow_streak, self.present_us, self.gpu_fast_seen
                         ));
                         self.gpu = None;
                         self.gpu_slow_streak = 0;
-                        if self.gpu_reinits < 2 {
-                            self.gpu_reinits += 1;
-                            self.gpu_tried = false;
-                        } else {
-                            self.gpu_perm_off = true;
-                            gpu_debug_line(
-                                "starvation persists after re-init budget: permanent softbuffer fallback",
-                            );
-                        }
+                        self.gpu_fast_seen = false;
                     }
                     if self.frame.is_multiple_of(30) {
                         gpu_debug_line(&format!(
@@ -466,7 +459,7 @@ impl ApplicationHandler for GameApp {
                         size.width, size.height
                     ));
                     self.gpu = None;
-                    self.gpu_tried = false;
+                    self.gpu_last_init = None;
                 }
                 if let Some(window) = self.window.clone() {
                     window.request_redraw();
