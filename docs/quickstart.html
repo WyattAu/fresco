@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quickstart</title><meta name="description" content="The clippy gate is deny-warnings across every crate, target, and feature — the estate bar, not a suggestion."><meta property="og:type" content="article"><meta property="og:title" content="Quickstart"><meta property="og:description" content="The clippy gate is deny-warnings across every crate, target, and feature — the estate bar, not a suggestion."><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Quickstart"><meta name="twitter:description" content="The clippy gate is deny-warnings across every crate, target, and feature — the estate bar, not a suggestion."><link rel="stylesheet" href="/_assets/layout.css"></head><body><header class="site-header"><a class="brand" href="/">Docs</a><button id="theme-toggle" aria-label="toggle theme"></button></header><nav class="sidebar"><a class="brand" href="/">Docs</a><details class="nav-group"><summary>Pages</summary><a href="/architecture.html">Architecture</a><a href="/crates.html">Crates</a><a href="/faq.html">Frequently asked questions</a><a href="/quickstart.html" class="active">Quickstart</a></details></nav><div class="page"><main><h1 id="quickstart">Quickstart</h1><h2 id="how-do-i-build-the-workspace">How do I build the workspace?</h2><pre><code>cargo test --workspace --all-features
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+</code></pre><p>The clippy gate is deny-warnings across every crate, target, and feature — the estate bar, not a suggestion.</p><h2 id="what-does-a-first-paint-look-like">What does a first paint look like?</h2><p><code>paint-kit</code>'s exact-coverage scanline rasterizer takes a <code>path-kit</code> path, a transform, a fill rule, and a solid color:</p><pre><code>use path_kit::{Affine, Path, Vec2};
+use paint_kit::{FillRule, Painter, Solid, Surface};
+
+let mut surface = Surface::new(64, 64);
+let mut path = Path::new();
+path.move_to(Vec2::new(8.0, 8.0));
+path.line_to(Vec2::new(56.0, 8.0));
+path.line_to(Vec2::new(32.0, 56.0));
+path.close();
+Painter::default().fill_path(
+    &amp;mut surface,
+    &amp;path,
+    Affine::IDENTITY,
+    FillRule::NonZero,
+    0.1,
+    &amp;Solid::new([200, 40, 40, 255]),
+);
+</code></pre><h2 id="where-are-working-examples">Where are working examples?</h2><p>Each crate's tests and benches double as usage documentation; <code>render-conformance</code> holds the golden-image differential harness that proves the rasterizer's output byte-for-byte, and <code>fleet-dash</code>/<code>kestrel-gui</code>/<code>fresco-webdemo</code> are real consumers in the workspace.</p><div class="pager"><a class="pager prev" href="/index.html"><span class="pager-label">Previous</span><span class="pager-title">fresco documentation</span></a></div></main><aside class="toc"><p class="toc-title">On this page</p><a href="#how-do-i-build-the-workspace" class="toc-l2">How do I build the workspace?</a><a href="#what-does-a-first-paint-look-like" class="toc-l2">What does a first paint look like?</a><a href="#where-are-working-examples" class="toc-l2">Where are working examples?</a></aside></div><script>const h=document.documentElement;const t=document.getElementById('theme-toggle');if(t){t.addEventListener('click',()=>{const n=h.dataset.theme==='light'?'dark':'light';h.dataset.theme=n;try{localStorage.setItem('docs-theme',n)}catch(e){}});}try{const s=localStorage.getItem('docs-theme');if(s)h.dataset.theme=s}catch(e){}</script></body></html>

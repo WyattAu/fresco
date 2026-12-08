@@ -30,3 +30,11 @@
 - [Source](https://github.com/WyattAu/fresco)
 - [Wyatt's Notes hub](https://wyattsnotes.wyattau.com/)
 - [Estate tools](https://tools.wyattau.com/)
+
+## Documentation
+
+- [Documentation home](https://fresco.wyattau.com/docs/)
+- [Architecture](https://fresco.wyattau.com/docs/architecture.html)
+- [Crates](https://fresco.wyattau.com/docs/crates.html)
+- [Quickstart](https://fresco.wyattau.com/docs/quickstart.html)
+- [FAQ](https://fresco.wyattau.com/docs/faq.html)
