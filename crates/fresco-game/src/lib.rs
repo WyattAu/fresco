@@ -459,23 +459,18 @@ impl ApplicationHandler for GameApp {
             WindowEvent::RedrawRequested => {
                 self.paint_and_present();
             }
-            WindowEvent::Resized(size) => {
-                // Android lifecycle: the native surface is replaced as
-                // the window settles (insets, rotation) - the wgpu
-                // Surface binds to the OLD ANativeWindow and starves.
-                // Drop it; the next frame re-creates a fresh surface
-                // from the live window (2026-12-01 A53 session: this
-                // alone did not heal the starvation - frame 1 painted,
-                // then the acquire blocked indefinitely; kept for the
-                // lifecycle correctness it adds, the deeper fix needs
-                // Android graphics depth).
-                if self.gpu.is_some() {
-                    gpu_debug_line(&format!(
-                        "resized to {}x{}: dropping gpu surface for re-creation",
-                        size.width, size.height
-                    ));
-                    self.gpu = None;
-                }
+            WindowEvent::Resized(_size) => {
+                // Resize is NOT a reason to drop the GPU surface: the
+                // present path reconfigures it in place on size change
+                // (wgpu's documented lifecycle). Dropping and
+                // re-creating here was an early hypothesis-fix that the
+                // evidence disproved - and worse, on Android Resized
+                // fires repeatedly during startup, so each drop/re-create
+                // cycle raced the old Surface's release and PANICKED in
+                // wgpu-hal with ERROR_NATIVE_WINDOW_IN_USE_KHR
+                // (2026-12-08, both vendors). The staleness that
+                // motivated it was the compositor withholding
+                // composition (lock screen), not the resize.
                 if let Some(window) = self.window.clone() {
                     window.request_redraw();
                 }
