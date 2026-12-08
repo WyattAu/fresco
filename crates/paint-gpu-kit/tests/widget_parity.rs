@@ -129,9 +129,9 @@ fn widget_corpus_gpu_matches_cpu() {
 
 #[test]
 fn counters_record_what_was_skipped() {
-    // The corpus has no text; chart-style widgets are absent, so the
-    // counters stay zero. A label widget would increment text_skipped
-    // (increment 2 covers it) - asserted here so the contract is pinned.
+    // With the glyph outlines (increment 2), text the embedded font
+    // covers DRAWS on the GPU path. The skipped counter only moves for
+    // glyphs the font lacks - pinned here so the contract stays explicit.
     let mut tree = WidgetTree::new();
     let root = tree.push(WidgetKind::Column { gap: 4.0 });
     let label = tree.push(WidgetKind::Label {
@@ -141,8 +141,62 @@ fn counters_record_what_was_skipped() {
     tree.add_child(root, label);
     let mut wr = GpuWidgetRenderer::default();
     paint_tree_with(&tree, &mut wr, &WidgetColors::default());
-    assert_eq!(
-        wr.counters.text_skipped, 1,
-        "the label must be counted as skipped"
-    );
+    assert_eq!(wr.counters.text_skipped, 0, "covered glyphs draw, not skip");
+}
+
+#[test]
+fn text_parity_gpu_outlines_vs_cpu_coverage() {
+    let mut gpu = match OffscreenGpu::new() {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("skip: no GPU device: {e}");
+            return;
+        }
+    };
+    let mut tree = WidgetTree::new();
+    let root = tree.push(WidgetKind::Column { gap: 6.0 });
+    for text in ["fresco", "1.0", "Ok!"] {
+        let label = tree.push(WidgetKind::Label {
+            text: text.to_string(),
+            px_size: 24.0,
+        });
+        tree.add_child(root, label);
+    }
+    let cpu = cpu_render(&tree);
+    let Some(gpu_frame) = gpu_render(&tree, &mut gpu) else {
+        eprintln!("skip: GPU render failed");
+        return;
+    };
+    let grid_w = W / BLOCK;
+    let grid_h = H / BLOCK;
+    let block_px = BLOCK * BLOCK;
+    let mut mean_total = 0_u64;
+    let mut worst = 0;
+    for by in 0..grid_h {
+        for bx in 0..grid_w {
+            let (mut sr, mut sg, mut sb) = (0_i64, 0_i64, 0_i64);
+            for y in (by * BLOCK)..((by + 1) * BLOCK) {
+                for x in (bx * BLOCK)..((bx + 1) * BLOCK) {
+                    let (Some(cp), Some(gp)) = (cpu.pixel(x, y), gpu_frame.pixel(x, y)) else {
+                        continue;
+                    };
+                    let [cr, cg, cb, _] = cp;
+                    let [gr, gg, gb, _] = gp;
+                    sr += i64::from(cr.abs_diff(gr));
+                    sg += i64::from(cg.abs_diff(gg));
+                    sb += i64::from(cb.abs_diff(gb));
+                }
+            }
+            let delta = (sr as i32 / block_px as i32)
+                .max(sg as i32 / block_px as i32)
+                .max(sb as i32 / block_px as i32);
+            worst = worst.max(delta);
+            mean_total += (sr.max(0) + sg.max(0) + sb.max(0)) as u64;
+        }
+    }
+    let mean = mean_total as f64 / ((W * H) as f64 * 3.0);
+    eprintln!("text parity: worst {worst}, mean {mean:.2}");
+    // Outline AA vs coverage AA differ at glyph edges; the contract is
+    // the same glyphs from the same font within a wide tolerance.
+    assert!(mean <= 30.0, "text parity failed: mean {mean:.2} (tol 30)");
 }

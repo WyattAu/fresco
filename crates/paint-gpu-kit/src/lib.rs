@@ -50,6 +50,12 @@ impl GpuPainter {
         &self.scene
     }
 
+    /// The recorded scene for direct recording (glyph outlines and
+    /// other paths the PaintBackend surface does not expose yet).
+    pub const fn scene_mut(&mut self) -> &mut Scene {
+        &mut self.scene
+    }
+
     /// Ops recorded so far.
     #[must_use]
     pub const fn ops_recorded(&self) -> u64 {

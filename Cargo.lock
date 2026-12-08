@@ -1298,8 +1298,10 @@ dependencies = [
 name = "fresco-paint-gpu-kit"
 version = "1.0.0"
 dependencies = [
+ "ab_glyph",
  "fresco-paint-kit",
  "fresco-path-kit",
+ "fresco-text-kit",
  "fresco-widget-kit",
  "pollster",
  "ui-text-edit",

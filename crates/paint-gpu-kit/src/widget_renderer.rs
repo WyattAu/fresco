@@ -61,10 +61,80 @@ fn dummy_surface() -> paint_kit::Surface {
     paint_kit::Surface::new(1, 1).unwrap_or_default()
 }
 
+/// One glyph's outline as a kurbo path in glyph pixel space (origin on
+/// the baseline, y-down), plus its advance. Uses the embedded font via
+/// text-kit's font handle - the same font the CPU coverage path
+/// rasterizes, so the two agree on metrics.
+fn glyph_path(ch: char, px_size: f64) -> Option<(vello::kurbo::BezPath, f64)> {
+    use ab_glyph::{Font, OutlineCurve, ScaleFont};
+    let font = text_kit::realfont::font()?;
+    let px = px_size as f32;
+    let scaled = font.as_scaled(px);
+    let gid = scaled.glyph_id(ch);
+    let glyph = gid.with_scale_and_position(px, ab_glyph::point(0.0, 0.0));
+    let advance = f64::from(scaled.h_advance(gid));
+    let _ = glyph;
+    let outline = font.outline(gid)?;
+    let sf = scaled.scale_factor();
+    let pt = |p: ab_glyph::Point| {
+        (
+            f64::from(p.x) * f64::from(sf.horizontal),
+            f64::from(p.y) * f64::from(sf.vertical),
+        )
+    };
+    let mut path = vello::kurbo::BezPath::new();
+    for curve in &outline.curves {
+        match curve {
+            OutlineCurve::Line(a, b) => {
+                path.move_to(pt(*a));
+                path.line_to(pt(*b));
+            }
+            OutlineCurve::Quad(a, c, b) => {
+                path.move_to(pt(*a));
+                path.quad_to(pt(*c), pt(*b));
+            }
+            OutlineCurve::Cubic(a, c1, c2, b) => {
+                path.move_to(pt(*a));
+                path.curve_to(pt(*c1), pt(*c2), pt(*b));
+            }
+        }
+    }
+    path.close_path();
+    Some((path, advance))
+}
+
 impl WidgetRenderer for GpuWidgetRenderer {
-    fn label_text(&mut self, _rect: Rect2D, _text: &str, _px_size: f64, _color: [u8; 4]) {
-        // Increment 2: the glyph atlas. Counted, never silent.
-        self.counters.text_skipped += 1;
+    fn label_text(&mut self, rect: Rect2D, text: &str, px_size: f64, color: [u8; 4]) {
+        // Glyph outlines filled through the recorded scene - the same
+        // font and pen geometry as the CPU coverage path (baseline =
+        // rect centre + 0.35 em, pen starts 2px in).
+        let baseline_y = rect.y + rect.height * 0.5 + px_size * 0.35;
+        let mut pen_x = rect.x + 2.0;
+        let brush = vello::peniko::Brush::Solid(vello::peniko::Color::from_rgba8(
+            color[0], color[1], color[2], color[3],
+        ));
+        for ch in text.chars() {
+            match glyph_path(ch, px_size) {
+                Some((mut path, advance)) => {
+                    let shift = vello::kurbo::Affine::translate((pen_x, baseline_y));
+                    path.apply_affine(shift);
+                    self.painter.scene_mut().fill(
+                        vello::peniko::Fill::NonZero,
+                        vello::kurbo::Affine::IDENTITY,
+                        &brush,
+                        None,
+                        &path,
+                    );
+                    pen_x += advance;
+                }
+                None => {
+                    // The font lacks the glyph (the CPU path falls
+                    // back to the micro-font): counted, never silent.
+                    self.counters.text_skipped += 1;
+                    pen_x += px_size * 0.6;
+                }
+            }
+        }
     }
 
     fn label_box(&mut self, rect: Rect2D, color: [u8; 4]) {

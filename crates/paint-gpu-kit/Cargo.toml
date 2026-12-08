@@ -18,6 +18,8 @@ publish = false
 paint-kit = { workspace = true }
 path-kit = { workspace = true }
 widget-kit = { workspace = true }
+text-kit = { workspace = true }
+ab_glyph = "0.2"
 ui-text-edit = "0.1"
 vello = "0.12"
 wgpu = "30"
