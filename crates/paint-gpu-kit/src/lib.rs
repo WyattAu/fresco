@@ -15,6 +15,7 @@ use path_kit::Poly;
 use vello::Scene;
 
 pub mod offscreen;
+pub mod widget_renderer;
 
 pub use offscreen::{GpuRenderError, OffscreenGpu, gpu_adapter_available};
 

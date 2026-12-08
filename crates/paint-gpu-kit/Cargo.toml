@@ -17,6 +17,8 @@ publish = false
 [dependencies]
 paint-kit = { workspace = true }
 path-kit = { workspace = true }
+widget-kit = { workspace = true }
+ui-text-edit = "0.1"
 vello = "0.12"
 wgpu = "30"
 pollster = "0.4"
