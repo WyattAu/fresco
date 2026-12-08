@@ -189,7 +189,6 @@ impl GameApp {
         // wgpu-hal with ERROR_NATIVE_WINDOW_IN_USE_KHR); relaunch
         // retries GPU on a fresh window binding.
         if !self.gpu_session_failed {
-            self.gpu_session_failed = true;
             // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
             // Android ships the proven softbuffer present; the GPU
             // path is desktop-opt-in until its on-device ergonomics
@@ -198,8 +197,7 @@ impl GameApp {
             const FORCE_GPU_DEBUG: bool = false;
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
-                .unwrap_or(FORCE_GPU_DEBUG)
-                && !self.gpu_session_failed;
+                .unwrap_or(FORCE_GPU_DEBUG);
             if gpu_wanted && let Some(window) = self.window.clone() {
                 gpu_debug_line("gpu init attempt (first window binding)");
                 match window_kit::gpu_present::GpuPresent::for_window(window) {
@@ -207,8 +205,15 @@ impl GameApp {
                         println!("[fresco-game] present path: gpu");
                         self.gpu = Some(g);
                     }
-                    Err(e) => println!("[fresco-game] present path: softbuffer (gpu init: {e})"),
+                    Err(e) => {
+                        println!("[fresco-game] present path: softbuffer (gpu init: {e})");
+                        // Init failed: no retry this session.
+                        self.gpu_session_failed = true;
+                    }
                 }
+            } else {
+                // GPU not requested: nothing further to try.
+                self.gpu_session_failed = true;
             }
         }
         let mut gpu_presented = false;
@@ -251,6 +256,10 @@ impl GameApp {
                         self.gpu = None;
                         self.gpu_slow_streak = 0;
                         self.gpu_fast_seen = false;
+                        // Permanent for this session: softbuffer owns
+                        // the window now (re-attaching wgpu would hit
+                        // ERROR_NATIVE_WINDOW_IN_USE_KHR).
+                        self.gpu_session_failed = true;
                     }
                     if self.frame.is_multiple_of(30) {
                         gpu_debug_line(&format!(
