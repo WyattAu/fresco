@@ -188,7 +188,7 @@ impl GameApp {
         // GPU path stays off for this session (a re-attach PANICS in
         // wgpu-hal with ERROR_NATIVE_WINDOW_IN_USE_KHR); relaunch
         // retries GPU on a fresh window binding.
-        if !self.gpu_session_failed {
+        if !self.gpu_session_failed && self.gpu.is_none() {
             // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
             // Android ships the proven softbuffer present; the GPU
             // path is desktop-opt-in until its on-device ergonomics
