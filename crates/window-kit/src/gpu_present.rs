@@ -383,11 +383,13 @@ impl GpuPresent {
                 .copied()
                 .unwrap_or(wgpu::CompositeAlphaMode::Auto),
             view_formats: vec![],
-            // Fifo depth 1: the starvation diagnosis showed acquires
-            // starving with frames never composited; the shallowest
-            // queue makes any compositor-vs-app disagreement visible
-            // as an immediate acquire timeout instead of a delay.
-            desired_maximum_frame_latency: 1,
+            // Fifo depth 2: the session-3/4 evidence (2026-12-07) showed
+            // the depth-1 experiment did not change the periodic
+            // staleness signature (both depths starve together after
+            // the compositor stops consuming), and depth 2 is the
+            // conventional value - the staleness is a surface/compositor
+            // issue, not a queue-depth one.
+            desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
         Ok(Self::from_parts(
