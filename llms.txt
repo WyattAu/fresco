@@ -1,28 +1,28 @@
 # fresco
 
-> . Part of the WyattAu estate: https://wyattsnotes.wyattau.com
+> 2D geometry for the fresco UI engine: beziers, adaptive flattening, arc length, stroking, dashing, robust predicates. Part of the WyattAu estate: https://wyattsnotes.wyattau.com
 
 ## Crates
 
-- [fresco-path-kit](https://docs.rs/fresco-path-kit): v?, 
+- [fresco-path-kit](https://docs.rs/fresco-path-kit): v1.0.0, 2D geometry for the fresco UI engine: beziers, adaptive flattening, arc length, stroking, dashing, robust predicates
 - [fresco-anim-kit](https://docs.rs/fresco-anim-kit): v1.0.0, Closed-form damped-spring animation for the fresco UI engine: no per-frame integration, frame-rate independent
 - [fresco-layout-kit](https://docs.rs/fresco-layout-kit): v1.0.0, Incremental layout for the fresco UI engine: memoized measure caches and a single-axis flex solver
-- [fresco-scene-kit](https://docs.rs/fresco-scene-kit): v?, 
-- [fresco-paint-kit](https://docs.rs/fresco-paint-kit): v?, 
-- [fresco-text-kit](https://docs.rs/fresco-text-kit): v?, 
-- [fresco-window-kit](https://docs.rs/fresco-window-kit): v?, 
-- [fresco-widget-kit](https://docs.rs/fresco-widget-kit): v?, 
+- [fresco-scene-kit](https://docs.rs/fresco-scene-kit): v1.0.0, Retained scene graph for the fresco UI engine: generational arena, damage tracking, frame plans, sorted draw lists
+- [fresco-paint-kit](https://docs.rs/fresco-paint-kit): v1.0.0, CPU rasterization for the fresco UI engine: exact-coverage scanline fill, premultiplied RGBA8 surfaces
+- [fresco-text-kit](https://docs.rs/fresco-text-kit): v1.0.0, Text engine trait for the fresco UI engine (ADR-0002): shaping, layout, glyph atlas; Parley backend behind a feature
+- [fresco-window-kit](https://docs.rs/fresco-window-kit): v1.0.0, Windowing facade for the fresco UI engine: estate-owned traits, winit backend, software present path
+- [fresco-widget-kit](https://docs.rs/fresco-widget-kit): v1.0.0, Retained widget layer for the fresco UI engine: model, focus chain, input, a11y emission, renderer contract (Gate D spike)
 - [fresco-audio-kit](https://docs.rs/fresco-audio-kit): v1.0.0, Deterministic audio synthesis for the fresco stack: oscillator + envelope + clip generation, headless-testable; output backends live behind default-off features
-- [fresco-charts](https://docs.rs/fresco-charts): v?, 
-- [fresco-fx](https://docs.rs/fresco-fx): v?, 
-- [fresco-video-kit](https://docs.rs/fresco-video-kit): v?, 
-- [fresco-wave-kit](https://docs.rs/fresco-wave-kit): v?, 
+- [fresco-charts](https://docs.rs/fresco-charts): v1.0.0, The plychart chart catalog for the fresco UI engine: 21 chart types on the exact-coverage rasterizer
+- [fresco-fx](https://docs.rs/fresco-fx): v1.0.0, The solid-fx and plychart capability catalog for the fresco UI engine: procedural backgrounds, animated text, charts
+- [fresco-video-kit](https://docs.rs/fresco-video-kit): v1.0.0, Deterministic video export for the fresco stack: a timed frame loop over paint-kit surfaces with a BMP-sequence oracle sink; real output backends live behind default-off features
+- [fresco-wave-kit](https://docs.rs/fresco-wave-kit): v1.0.0, Numerical waveform import and visualization for the fresco stack: ngspice raw and CSV parsing, deterministic chart rendering, and sweep video export
 - [fresco-image-fx](https://docs.rs/fresco-image-fx): v1.0.0, ImageMagick-class image operations on paint-kit surfaces: grayscale, invert, threshold, convolve, flip, rotate, resize, composite - deterministic and corpus-pinned
-- [fresco-mesh-kit](https://docs.rs/fresco-mesh-kit): v?, 
+- [fresco-mesh-kit](https://docs.rs/fresco-mesh-kit): v1.0.0, Triangle mesh import and visualization for the fresco stack: STL (ascii + binary) and OFF parsing, orthographic projected rendering with painter's-algorithm depth sort
 - [fresco-phys-kit](https://docs.rs/fresco-phys-kit): v1.0.0, Verlet particle physics for the fresco UI engine: ropes, cloth, and soft-body constraints, deterministic and headless-testable
-- [fresco-ecs-kit](https://docs.rs/fresco-ecs-kit): v?, 
-- [fresco-three-kit](https://docs.rs/fresco-three-kit): v?, 
-- [fresco-fluid-kit](https://docs.rs/fresco-fluid-kit): v?, 
+- [fresco-ecs-kit](https://docs.rs/fresco-ecs-kit): v1.0.0, Entity-component-system for the fresco game-engine stack: generational entities, typed component storages, deterministic queries
+- [fresco-three-kit](https://docs.rs/fresco-three-kit): v1.0.0, 3D foundation for the fresco game-engine stack: vector/matrix math, perspective projection, and a depth-buffered software triangle rasterizer over paint-kit surfaces
+- [fresco-fluid-kit](https://docs.rs/fresco-fluid-kit): v1.0.0, 3D Eulerian fluid simulation for the fresco game-engine stack: stable-fluids solver with semi-Lagrangian advection and Jacobi pressure projection, deterministic and headless-testable
 
 ## Docs
 
