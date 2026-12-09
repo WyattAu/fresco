@@ -35,6 +35,25 @@ pub trait PaintBackend {
         color: [u8; 4],
     );
 
+    /// Draw a sub-region of `image` (sprite-atlas source rect in
+    /// pixels) scaled into `dst`. Default: no-op - backends without
+    /// image support record nothing; probe `has_image_support` before
+    /// routing sprite draws to a backend.
+    fn draw_image_region(
+        &mut self,
+        _surface: &mut Surface,
+        _image: &Image,
+        _src: Rect,
+        _dst: Rect,
+    ) {
+    }
+
+    /// Whether this backend records image draws (the default no-op
+    /// [`draw_image_region`](Self::draw_image_region) reports false).
+    fn has_image_support(&self) -> bool {
+        false
+    }
+
     /// Fill a path under a transform and fill rule.
     fn fill_path(
         &mut self,

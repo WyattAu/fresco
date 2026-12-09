@@ -10,7 +10,7 @@
 //! skip on hosts without a GPU adapter.
 
 use paint_kit::painter::PaintBackend;
-use paint_kit::{Affine, FillRule, Paint, Path, Rect, Surface, Vec2};
+use paint_kit::{Affine, FillRule, Image, Paint, Path, Rect, Surface, Vec2};
 use path_kit::Poly;
 use vello::Scene;
 
@@ -29,6 +29,11 @@ pub struct GpuPainter {
     /// below zero are counted as skipped (an unbalanced layer stack
     /// would corrupt the wgpu render).
     clip_depth: i32,
+    /// Recorded peniko images keyed by buffer identity (ptr, w, h) so
+    /// the same blob backs every frame of a long-lived atlas and any
+    /// renderer-side texture caching can work. Bounded; the oldest
+    /// entry evicts when an atlas is rebuilt.
+    images: Vec<((usize, usize, usize), vello::peniko::ImageData)>,
 }
 
 impl GpuPainter {
@@ -41,6 +46,7 @@ impl GpuPainter {
             ops_recorded: 0,
             ops_skipped: 0,
             clip_depth: 0,
+            images: Vec::new(),
         }
     }
 
@@ -92,6 +98,36 @@ impl GpuPainter {
                 ))
             }
         }
+    }
+}
+
+impl GpuPainter {
+    /// The peniko image for `image`, cloned from the identity-keyed
+    /// cache (an `ImageData` clone shares the blob; a cache miss does
+    /// one memcpy of the atlas and holds it Arc-backed for the
+    /// painter's lifetime).
+    fn peniko_image(&mut self, image: &Image) -> vello::peniko::ImageData {
+        let key = (
+            std::ptr::from_ref(image.data.as_slice()).addr(),
+            image.width,
+            image.height,
+        );
+        if let Some((_, cached)) = self.images.iter().find(|(k, _)| *k == key) {
+            return cached.clone();
+        }
+        let blob = vello::peniko::Blob::new(std::sync::Arc::new(image.data.clone()));
+        let data = vello::peniko::ImageData {
+            data: blob,
+            format: vello::peniko::ImageFormat::Rgba8,
+            alpha_type: vello::peniko::ImageAlphaType::AlphaPremultiplied,
+            width: u32::try_from(image.width).unwrap_or(0),
+            height: u32::try_from(image.height).unwrap_or(0),
+        };
+        if self.images.len() >= 8 {
+            self.images.remove(0);
+        }
+        self.images.push((key, data.clone()));
+        data
     }
 }
 
@@ -163,6 +199,32 @@ impl PaintBackend for GpuPainter {
             &shape,
         );
         let _ = (surface, sigma);
+    }
+
+    fn draw_image_region(&mut self, _surface: &mut Surface, image: &Image, src: Rect, dst: Rect) {
+        if image.width == 0 || image.height == 0 || dst.width() <= 0.0 || dst.height() <= 0.0 {
+            self.ops_skipped += 1;
+            return;
+        }
+        let img = self.peniko_image(image);
+        let sx = dst.width() / src.width().max(1e-9);
+        let sy = dst.height() / src.height().max(1e-9);
+        let transform =
+            vello::kurbo::Affine::translate((dst.x0 - src.x0 * sx, dst.y0 - src.y0 * sy))
+                * vello::kurbo::Affine::scale_non_uniform(sx, sy);
+        let clip = vello::kurbo::Rect::new(dst.x0, dst.y0, dst.x1, dst.y1);
+        self.scene.push_clip_layer(
+            vello::peniko::Fill::NonZero,
+            vello::kurbo::Affine::IDENTITY,
+            &clip,
+        );
+        self.scene.draw_image(&img, transform);
+        self.scene.pop_layer();
+        self.ops_recorded += 1;
+    }
+
+    fn has_image_support(&self) -> bool {
+        true
     }
 
     fn fill_path(
