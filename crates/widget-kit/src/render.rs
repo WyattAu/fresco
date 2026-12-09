@@ -8,6 +8,7 @@
 
 use crate::{WidgetKind, WidgetRef, WidgetTree};
 use layout_kit::engine::Rect2D;
+use paint_kit::painter::PaintBackend;
 use paint_kit::{Paint, Painter, Rect, Solid, Surface};
 use scene_kit::FramePlan;
 use text_kit::microfont;
@@ -125,8 +126,8 @@ impl Default for WidgetColors {
 pub struct DrawListPainter<'p> {
     /// Target surface.
     pub surface: &'p mut Surface,
-    /// Painter (owns raster scratch).
-    pub painter: &'p mut Painter,
+    /// The drawing backend (CPU raster or a recorded GPU scene).
+    pub painter: &'p mut dyn PaintBackend,
     /// Palette.
     pub colors: WidgetColors,
 }

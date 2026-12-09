@@ -980,7 +980,11 @@ impl GameScreen {
     }
 
     /// Paint one frame: background, balls, HUD.
-    pub fn paint(&mut self, surface: &mut paint_kit::Surface, painter: &mut paint_kit::Painter) {
+    pub fn paint(
+        &mut self,
+        surface: &mut paint_kit::Surface,
+        painter: &mut dyn paint_kit::painter::PaintBackend,
+    ) {
         // Background.
         painter.fill_rect(
             surface,

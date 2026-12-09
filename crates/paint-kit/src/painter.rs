@@ -82,6 +82,17 @@ pub trait PaintBackend {
 }
 
 impl PaintBackend for Painter {
+    fn draw_image_region(&mut self, surface: &mut Surface, image: &Image, src: Rect, dst: Rect) {
+        // Delegate to the inherent nearest-neighbor raster: through a
+        // dyn backend the sprites must keep drawing (the trait default
+        // is a silent no-op - never acceptable for the CPU raster).
+        Painter::draw_image_region(self, surface, image, src, dst);
+    }
+
+    fn has_image_support(&self) -> bool {
+        true
+    }
+
     fn push_clip(&mut self, rect: Rect) {
         Painter::push_clip(self, rect);
     }

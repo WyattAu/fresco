@@ -162,15 +162,30 @@ impl GameApp {
             AppState::Game => self.screen.paint(&mut scene_surface, &mut painter),
         }
         self.scene_painter = Some(painter);
-        // 1.1 increment 4: when the GPU present path is live and the
-        // menu is showing, record the widget tree on the GPU and
-        // present the scene directly - the frame never crosses the
-        // CPU. The CPU paint above still runs: it is the reference for
-        // the oracle, the softbuffer fallback, and the pacing row.
-        let gpu_menu = if self.gpu.is_some() && matches!(self.state, AppState::Menu) {
-            let mut wr = fresco_paint_gpu_kit::widget_renderer::GpuWidgetRenderer::default();
-            self.menu.render_into(&mut wr);
-            Some(wr)
+        // 1.1 increment 4 + 1.2: when the GPU present path is live,
+        // record the visible screen (menu widget tree or the game
+        // screen's sprite blits) on the GPU and present the scene
+        // directly - the frame never crosses the CPU. The CPU paint
+        // above still runs: it is the reference for the oracle, the
+        // softbuffer fallback, and the pacing row.
+        let gpu_scene = if self.gpu.is_some() {
+            match self.state {
+                AppState::Menu => {
+                    let mut wr =
+                        fresco_paint_gpu_kit::widget_renderer::GpuWidgetRenderer::default();
+                    self.menu.render_into(&mut wr);
+                    Some(wr.painter.scene().clone())
+                }
+                AppState::Game => {
+                    // The Play screen records through the same
+                    // PaintBackend contract: rects, round rects, polys
+                    // and atlas sprite blits (draw_image_region) all
+                    // record into the scene.
+                    let mut gp = fresco_paint_gpu_kit::GpuPainter::new(1.0);
+                    self.screen.paint(&mut scene_surface, &mut gp);
+                    Some(gp.scene().clone())
+                }
+            }
         } else {
             None
         };
@@ -238,8 +253,8 @@ impl GameApp {
                 u32::try_from(wu).unwrap_or(1),
                 u32::try_from(hu).unwrap_or(1),
             );
-            let pres = match gpu_menu.as_ref() {
-                Some(wr) => gpu.present_scene(wr.painter.scene()),
+            let pres = match gpu_scene.as_ref() {
+                Some(scene) => gpu.present_scene(scene),
                 None => gpu.present(scene.data()),
             };
             self.present_us = present_start.elapsed().as_micros();

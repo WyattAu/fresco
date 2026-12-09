@@ -6,7 +6,8 @@
 //! places sprites left-to-right in rows; `region(name)` returns
 //! the pixel rect for `Painter::draw_image_region`.
 
-use crate::{Image, Painter, Rect, Surface, Vec2};
+use crate::painter::PaintBackend;
+use crate::{Image, Rect, Surface, Vec2};
 use std::collections::BTreeMap;
 
 /// A packed sprite atlas over a fixed-size image.
@@ -103,7 +104,13 @@ impl SpriteAtlas {
     }
 
     /// Convenience: draw sprite `name` into `dst`.
-    pub fn draw(&self, painter: &mut Painter, surface: &mut Surface, name: &str, dst: Rect) {
+    pub fn draw(
+        &self,
+        painter: &mut dyn PaintBackend,
+        surface: &mut Surface,
+        name: &str,
+        dst: Rect,
+    ) {
         if let Some(src) = self.region(name) {
             painter.draw_image_region(surface, self.image(), src, dst);
         }
@@ -113,6 +120,7 @@ impl SpriteAtlas {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Painter as TestPainter;
 
     fn solid_image(w: usize, h: usize, rgba: [u8; 4]) -> Image {
         let flat: Vec<u8> = rgba.iter().cycle().take(w * h * 4).copied().collect();
@@ -189,7 +197,7 @@ mod tests {
         let Some(mut surface) = Surface::new(32, 32) else {
             return;
         };
-        let mut painter = Painter::default();
+        let mut painter = TestPainter::default();
         atlas.draw(
             &mut painter,
             &mut surface,
@@ -227,7 +235,7 @@ mod tests {
         let Some(mut surface) = Surface::new(8, 4) else {
             return;
         };
-        let mut painter = Painter::default();
+        let mut painter = TestPainter::default();
         let blue_half = Rect::from_size(Vec2::new(4.0, 0.0), Vec2::new(4.0, 4.0));
         painter.draw_image_region(
             &mut surface,
