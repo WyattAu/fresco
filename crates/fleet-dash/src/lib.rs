@@ -124,3 +124,15 @@ pub fn render_status_overlay(surface: &mut Surface, painter: &mut Painter, lines
     let colors = panels::overlay_colors();
     widget_kit::paint_tree(&tree, surface, painter, &colors);
 }
+
+/// Render the multi-feed overlay (session 4): every estate text feed
+/// as a headed section, bounded to the viewport. Deterministic for a
+/// given feed set.
+pub fn render_feeds_overlay(
+    surface: &mut Surface,
+    painter: &mut Painter,
+    feeds: &[feeds::TextFeed],
+) {
+    let lines = feeds::display_lines(feeds, panels::PER_FEED_LINES);
+    render_status_overlay(surface, painter, &lines);
+}

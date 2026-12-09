@@ -17,6 +17,9 @@ pub const OVERLAY_VIEWPORT_H: f64 = 352.0;
 const LINE_H: f64 = 17.0;
 /// The most lines the viewport shows.
 pub const MAX_LINES: usize = (OVERLAY_VIEWPORT_H / LINE_H) as usize;
+/// Content lines per feed in the multi-feed overlay: three feeds with
+/// headings stay inside [`MAX_LINES`].
+pub const PER_FEED_LINES: usize = 5;
 
 /// Build the status overlay tree: a transparent-root column with one
 /// label per visible feed line, stacked from the top, bounded to

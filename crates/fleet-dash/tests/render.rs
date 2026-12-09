@@ -92,3 +92,69 @@ fn status_overlay_changes_frame_and_stays_deterministic() {
     // The overlay must CHANGE the frame (labels draw over the charts).
     assert_ne!(with_overlay.data(), base.data(), "overlay drew nothing");
 }
+
+#[test]
+fn multi_feed_lines_are_bounded_and_deterministic() {
+    use fleet_dash::feeds::{TextFeed, display_lines};
+    use fleet_dash::panels::{MAX_LINES, PER_FEED_LINES};
+
+    let mut syscheck = TextFeed::new("syscheck", None);
+    syscheck.lines = (0..20).map(|i| format!("check {i}")).collect();
+    let discovery = TextFeed::new("discovery", None); // empty -> (no data)
+    let mut budget = TextFeed::new("budget", None);
+    budget.lines = vec!["used 120k / 200k".to_string()];
+
+    let lines = display_lines(&[syscheck, discovery, budget], PER_FEED_LINES);
+    assert_eq!(
+        lines,
+        vec![
+            "-- syscheck --",
+            "check 0",
+            "check 1",
+            "check 2",
+            "check 3",
+            "check 4",
+            "-- discovery --",
+            "(no data)",
+            "-- budget --",
+            "used 120k / 200k",
+        ]
+    );
+    // Three headings + per-feed caps stay inside the overlay viewport.
+    assert!(lines.len() <= MAX_LINES, "{} > {MAX_LINES}", lines.len());
+    // Deterministic: the same input composes the same lines.
+    let again = display_lines(
+        &[
+            {
+                let mut f = TextFeed::new("syscheck", None);
+                f.lines = (0..20).map(|i| format!("check {i}")).collect();
+                f
+            },
+            TextFeed::new("discovery", None),
+            {
+                let mut f = TextFeed::new("budget", None);
+                f.lines = vec!["used 120k / 200k".to_string()];
+                f
+            },
+        ],
+        PER_FEED_LINES,
+    );
+    assert_eq!(lines, again);
+}
+
+#[test]
+fn feed_poll_reads_and_clears() {
+    use fleet_dash::feeds::TextFeed;
+    let dir = std::env::temp_dir().join(format!("fleet-dash-feed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("feed.txt");
+    std::fs::write(&path, "a\nb\n").expect("write feed");
+    let mut feed = TextFeed::new("t", Some(path.clone()));
+    assert!(feed.poll());
+    assert_eq!(feed.lines, vec!["a", "b"]);
+    assert!(!feed.poll(), "unchanged file -> no change");
+    std::fs::remove_file(&path).expect("remove feed");
+    assert!(feed.poll(), "vanished file -> cleared");
+    assert!(feed.lines.is_empty());
+    std::fs::remove_dir_all(&dir).ok();
+}

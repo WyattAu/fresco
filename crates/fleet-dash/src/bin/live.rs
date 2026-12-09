@@ -8,8 +8,14 @@
 //! FRESCO_DASH_FEED=/path/to/pacing.csv
 //! Default feed: ~/.local/state/fresco-game/pacing.csv (the fresco
 //! game's desktop pacing log).
+//!
+//! Estate text feeds (session 4, one env override each):
+//! FRESCO_DASH_SYSCHECK_FILE  (default ~/.local/state/fleet/syscheck.txt)
+//! FRESCO_DASH_DISCOVERY_FILE (default ~/.local/share/fleet/discovery/latest.md)
+//! FRESCO_DASH_BUDGET_FILE    (default ~/.local/share/fleet/budget.txt)
 
 use fleet_dash::PacingDashboard;
+use fleet_dash::feeds::TextFeed;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use window_kit::event::Event;
@@ -26,10 +32,10 @@ const STATUS_POLL: Duration = Duration::from_secs(1);
 struct FleetSink {
     dash: PacingDashboard,
     feed_path: PathBuf,
-    status_path: Option<PathBuf>,
+    /// The estate text feeds (session 4): sys-check, discovery, budget.
+    text_feeds: Vec<TextFeed>,
     last_feed_poll: Option<Instant>,
     last_status_poll: Option<Instant>,
-    status_lines: Vec<String>,
     surface: paint_kit::Surface,
     painter: paint_kit::Painter,
     last_dims: (usize, usize),
@@ -47,26 +53,38 @@ impl FleetSink {
                     .unwrap_or_default();
                 home.join(".local/state/fresco-game/pacing.csv")
             });
-        let status_path = std::env::var_os("FRESCO_DASH_STATUS_FILE")
+        let home = std::env::var_os("HOME")
             .map(PathBuf::from)
-            .or_else(|| {
-                // Android: the app's external files dir is the adb-
-                // pushable status feed location.
-                if cfg!(target_os = "android") {
-                    Some(PathBuf::from(
-                        "/sdcard/Android/data/com.example.fleet_dash/files/status.txt",
-                    ))
-                } else {
-                    None
-                }
-            });
+            .unwrap_or_default();
+        // One env override per feed; defaults are the real estate paths
+        // (missing files render as empty feeds, never errors).
+        let feed = |name: &str, var: &str, default: PathBuf| {
+            let path = std::env::var_os(var).map(PathBuf::from).unwrap_or(default);
+            TextFeed::new(name, Some(path))
+        };
+        let text_feeds = vec![
+            feed(
+                "syscheck",
+                "FRESCO_DASH_SYSCHECK_FILE",
+                home.join(".local/state/fleet/syscheck.txt"),
+            ),
+            feed(
+                "discovery",
+                "FRESCO_DASH_DISCOVERY_FILE",
+                home.join(".local/share/fleet/discovery/latest.md"),
+            ),
+            feed(
+                "budget",
+                "FRESCO_DASH_BUDGET_FILE",
+                home.join(".local/share/fleet/budget.txt"),
+            ),
+        ];
         Self {
             dash: PacingDashboard::default(),
             feed_path,
-            status_path,
+            text_feeds,
             last_feed_poll: None,
             last_status_poll: None,
-            status_lines: Vec::new(),
             surface: paint_kit::Surface::new(640, 400).unwrap_or_default(),
             painter: paint_kit::Painter::default(),
             last_dims: (0, 0),
@@ -102,11 +120,8 @@ impl FleetSink {
             return;
         }
         self.last_status_poll = Some(Instant::now());
-        let Some(path) = self.status_path.as_ref() else {
-            return;
-        };
-        if let Ok(text) = std::fs::read_to_string(path) {
-            self.status_lines = text.lines().map(str::to_string).collect();
+        for feed in &mut self.text_feeds {
+            feed.poll();
         }
     }
 }
@@ -123,11 +138,12 @@ impl EventSink for FleetSink {
                     self.surface = paint_kit::Surface::new(w, h).unwrap_or_default();
                 }
                 self.dash.render(&mut self.surface);
-                if !self.status_lines.is_empty() {
-                    fleet_dash::render_status_overlay(
+                let has_lines = self.text_feeds.iter().any(|f| !f.lines.is_empty());
+                if has_lines {
+                    fleet_dash::render_feeds_overlay(
                         &mut self.surface,
                         &mut self.painter,
-                        &self.status_lines,
+                        &self.text_feeds,
                     );
                 }
                 let _ = present.present(window.id(), phys.width, phys.height, self.surface.data());
