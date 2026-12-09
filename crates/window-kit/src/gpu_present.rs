@@ -20,6 +20,7 @@ struct Dims {
     dw: u32,
     dh: u32,
     bgra: u32,
+    flip_y: u32,
 };
 @group(0) @binding(0) var<uniform> dims: Dims;
 @group(0) @binding(1) var tex: texture_2d<f32>;
@@ -39,7 +40,18 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let dx = u32(pos.x);
     let dy = u32(pos.y);
     let sx = u32(floor(f32(dx) * f32(dims.lw) / f32(dims.dw)));
-    let sy = u32(floor(f32(dy) * f32(dims.lh) / f32(dims.dh)));
+    var sy = u32(floor(f32(dy) * f32(dims.lh) / f32(dims.dh)));
+    // Android present orientation: the Vulkan swapchain on some
+    // devices (Samsung panel mounts) delivers our buffer Y-mirrored;
+    // the ANativeWindow (softbuffer) path self-corrects. Compose
+    // pre-flipped so the user sees what the CPU path sees. On-device
+    // evidence: the scene texture dumps upright on Mali (title rows
+    // at the top), the screencap arrives mirrored, and the same code
+    // is upright on desktop and web - the flip is in the present
+    // stage only.
+    if (dims.flip_y == 1u) {
+        sy = dims.lh - 1u - sy;
+    }
     let x = min(sx, dims.lw - 1u);
     let y = min(sy, dims.lh - 1u);
     let c = textureLoad(tex, vec2<u32>(x, y), 0);
@@ -216,12 +228,16 @@ fn setup_device(
     Err(GpuPresentError::NoDevice(last_err))
 }
 
-/// The uniform block: logical + physical dims and the channel-order
-/// flag (5 × u32 = 20 bytes, little-endian).
+/// The uniform block: logical + physical dims, the channel-order
+/// flag, and the Android present-orientation flip flag (6 × u32 =
+/// 24 bytes, little-endian).
 #[must_use]
-pub fn dims_bytes(lw: u32, lh: u32, dw: u32, dh: u32, bgra: bool) -> [u8; 20] {
-    let mut b = [0_u8; 20];
-    for (i, v) in [lw, lh, dw, dh, u32::from(bgra)].into_iter().enumerate() {
+pub fn dims_bytes(lw: u32, lh: u32, dw: u32, dh: u32, bgra: bool, flip_y: bool) -> [u8; 24] {
+    let mut b = [0_u8; 24];
+    for (i, v) in [lw, lh, dw, dh, u32::from(bgra), u32::from(flip_y)]
+        .into_iter()
+        .enumerate()
+    {
         let off = i * 4;
         if let Some(slot) = b.get_mut(off..off + 4) {
             slot.copy_from_slice(v.to_le_bytes().as_slice());
@@ -270,6 +286,9 @@ pub struct GpuPresent {
     dw: u32,
     dh: u32,
     bgra: bool,
+    /// Android present orientation: compose pre-flipped so the swapchain
+    /// delivers what the CPU path sees (see the WGSL flip comment).
+    flip_y: bool,
     dims_dirty: bool,
     /// Configured window surface; `None` in offscreen oracle mode.
     surface: Option<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration)>,
@@ -306,7 +325,7 @@ impl GpuPresent {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        queue.write_buffer(&dims_buf, 0, &dims_bytes(1, 1, 1, 1, bgra));
+        queue.write_buffer(&dims_buf, 0, &dims_bytes(1, 1, 1, 1, bgra, false));
         let scene_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("fresco-gpu-scene"),
             size: wgpu::Extent3d {
@@ -320,6 +339,7 @@ impl GpuPresent {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::RENDER_ATTACHMENT
                 // vello rasterizes through compute into the target.
                 | wgpu::TextureUsages::STORAGE_BINDING,
@@ -350,6 +370,7 @@ impl GpuPresent {
             dw: 1,
             dh: 1,
             bgra,
+            flip_y: cfg!(target_os = "android"),
             dims_dirty: false,
             surface,
             oracle_tex: None,
@@ -545,6 +566,7 @@ impl GpuPresent {
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING
                     | wgpu::TextureUsages::COPY_DST
+                    | wgpu::TextureUsages::COPY_SRC
                     | wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::STORAGE_BINDING,
                 view_formats: &[],
@@ -739,7 +761,14 @@ impl GpuPresent {
             self.queue.write_buffer(
                 &self.dims_buf,
                 0,
-                &dims_bytes(self.scene_lw, self.scene_lh, self.dw, self.dh, self.bgra),
+                &dims_bytes(
+                    self.scene_lw,
+                    self.scene_lh,
+                    self.dw,
+                    self.dh,
+                    self.bgra,
+                    self.flip_y,
+                ),
             );
             self.dims_dirty = false;
         }
@@ -966,7 +995,14 @@ impl GpuPresent {
             self.queue.write_buffer(
                 &self.dims_buf,
                 0,
-                &dims_bytes(self.scene_lw, self.scene_lh, self.dw, self.dh, self.bgra),
+                &dims_bytes(
+                    self.scene_lw,
+                    self.scene_lh,
+                    self.dw,
+                    self.dh,
+                    self.bgra,
+                    self.flip_y,
+                ),
             );
             self.dims_dirty = false;
         }
@@ -980,6 +1016,71 @@ impl GpuPresent {
             .render_to_texture(&self.device, &self.queue, scene, &self.scene_view, &params)
             .map_err(|e| GpuPresentError::Gpu(e.to_string()))?;
         self.present_recorded_frame()
+    }
+
+    /// Debug: copy the raw scene texture to a file (u32 lw, u32 lh,
+    /// u32 bytes_per_row header + RGBA8 rows padded to 256 bytes) for
+    /// on-device orientation and content analysis. Blocks until the
+    /// map completes. Desktop/Android only (pollster).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn debug_dump_scene(&mut self, path: &std::path::Path) {
+        use std::io::Write as _;
+        let (lw, lh) = (self.scene_lw, self.scene_lh);
+        let bytes_per_row = (lw * 4).div_ceil(256);
+        let buf_size = bytes_per_row * lh;
+        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fresco-gpu-scene-dump"),
+            size: u64::from(buf_size),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fresco-gpu-scene-dump-enc"),
+            });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.scene_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buf,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(bytes_per_row),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width: lw,
+                height: lh,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.queue.submit(Some(encoder.finish()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        buf.map_async(wgpu::MapMode::Read, .., move |result| {
+            let _ = tx.send(result);
+        });
+        let _ = self.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: None,
+        });
+        if rx.recv_timeout(std::time::Duration::from_secs(30)).is_err() {
+            return;
+        }
+        if let Ok(data) = buf.get_mapped_range(..)
+            && let Ok(mut f) = std::fs::File::create(path)
+        {
+            let _ = f.write_all(&lw.to_le_bytes());
+            let _ = f.write_all(&lh.to_le_bytes());
+            let _ = f.write_all(&bytes_per_row.to_le_bytes());
+            let _ = f.write_all(&data);
+        }
+        buf.unmap();
     }
 
     /// The upscale-and-present half shared by `present` and
