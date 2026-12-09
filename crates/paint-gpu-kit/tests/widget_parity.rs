@@ -197,6 +197,10 @@ fn text_parity_gpu_outlines_vs_cpu_coverage() {
     let mean = mean_total as f64 / ((W * H) as f64 * 3.0);
     eprintln!("text parity: worst {worst}, mean {mean:.2}");
     // Outline AA vs coverage AA differ at glyph edges; the contract is
-    // the same glyphs from the same font within a wide tolerance.
-    assert!(mean <= 30.0, "text parity failed: mean {mean:.2} (tol 30)");
+    // the same glyphs from the same font. Tightened from 30 after the
+    // contour fix: the old tolerance certified fragment-shattered
+    // geometry as AA math (mean 1.69 vs true 2.25 - gross errors land
+    // in the same range). 8 keeps 3.5x headroom over genuine AA while
+    // catching missing or broken contours.
+    assert!(mean <= 8.0, "text parity failed: mean {mean:.2} (tol 8)");
 }
