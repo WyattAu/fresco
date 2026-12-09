@@ -23,7 +23,7 @@ ab_glyph = "0.2"
 ui-text-edit = "0.1"
 vello = "0.12"
 wgpu = "30"
-pollster = "0.4"
+pollster = "1.0"
 
 [lints.rust]
 missing_docs = "deny"
