@@ -936,9 +936,11 @@ impl GpuPresent {
             pass.draw(0..3, 0..1);
         }
         self.queue.submit(Some(encoder.finish()));
-        // Dropping the SurfaceTexture presents it (wgpu 30 model);
-        // hold it until after submit.
-        drop(frame_guard);
+        // wgpu 30: a dropped SurfaceTexture is DISCARDED - presenting
+        // is an explicit queue call.
+        if let Some(frame) = frame_guard {
+            self.queue.present(frame);
+        }
         if let Ok(slot) = self.error_slot.lock()
             && let Some(err) = slot.as_ref()
         {
@@ -1056,7 +1058,9 @@ impl GpuPresent {
             pass.draw(0..3, 0..1);
         }
         self.queue.submit(Some(encoder.finish()));
-        drop(frame_guard);
+        if let Some(frame) = frame_guard {
+            self.queue.present(frame);
+        }
         if let Ok(slot) = self.error_slot.lock()
             && let Some(err) = slot.as_ref()
         {

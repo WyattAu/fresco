@@ -12,11 +12,45 @@ categories = ["graphics", "visualization"]
 publish = false
 
 [dependencies]
-window-kit = { workspace = true, features = ["winit"] }
-winit = "0.30"
+window-kit = { workspace = true }
 fresco-charts = { workspace = true }
 paint-kit = { workspace = true }
 widget-kit = { workspace = true }
+fresco-paint-gpu-kit = { workspace = true, optional = true }
+vello = { version = "0.12", optional = true }
+web-sys = { version = "0.3", optional = true, features = [
+    "Document",
+    "Element",
+    "HtmlCanvasElement",
+    "Window",
+] }
+wasm-bindgen = { version = "0.2", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+
+# Desktop shell deps: the winit backend never enters a wasm build.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+window-kit = { workspace = true, features = ["winit"] }
+winit = "0.30"
+
+[features]
+# Browser present (wasm32): the dashboard frame on a WebGPU canvas.
+web = [
+    "dep:fresco-paint-gpu-kit",
+    "dep:vello",
+    "dep:web-sys",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "window-kit/web",
+]
+
+[[bin]]
+name = "live"
+path = "src/bin/live.rs"
+
+[[bin]]
+name = "web"
+path = "src/bin/web.rs"
+required-features = ["web"]
 
 [lints.rust]
 missing_docs = "deny"

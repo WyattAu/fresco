@@ -1114,9 +1114,14 @@ name = "fleet-dash"
 version = "1.1.0"
 dependencies = [
  "fresco-charts",
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-widget-kit",
  "fresco-window-kit",
+ "vello",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "winit",
 ]
 

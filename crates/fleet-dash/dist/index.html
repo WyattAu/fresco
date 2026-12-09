@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fleet-dash - browser present</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14161b; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+    </style>
+  <link rel="modulepreload" href="/web-d7b1decc1c56c4d1.js" crossorigin="anonymous" integrity="sha384-txT433QdobhhWCbT6tki6gy5CYASiVK5ykj/Q+YcdpdcesEwjrUt7mbYY4ZM3EJA"><link rel="preload" href="/web-d7b1decc1c56c4d1_bg.wasm" crossorigin="anonymous" integrity="sha384-Kg5M4yqGJkyYK4CBls9HUCRpCNWTb3KtVdF60hnG3Ev8a0LSMateioZecM/fkRKk" as="fetch" type="application/wasm"></head>
+  <body>
+    <canvas id="fresco"></canvas>
+    <pre id="debug" style="position:fixed;left:8px;bottom:8px;color:#8f8;font:12px monospace"></pre>
+    
+<script type="module">
+import init, * as bindings from '/web-d7b1decc1c56c4d1.js';
+const wasm = await init({ module_or_path: '/web-d7b1decc1c56c4d1_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+  </body>
+</html>

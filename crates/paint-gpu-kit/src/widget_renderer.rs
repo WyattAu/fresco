@@ -71,9 +71,7 @@ fn glyph_path(ch: char, px_size: f64) -> Option<(vello::kurbo::BezPath, f64)> {
     let px = px_size as f32;
     let scaled = font.as_scaled(px);
     let gid = scaled.glyph_id(ch);
-    let glyph = gid.with_scale_and_position(px, ab_glyph::point(0.0, 0.0));
     let advance = f64::from(scaled.h_advance(gid));
-    let _ = glyph;
     let outline = font.outline(gid)?;
     let sf = scaled.scale_factor();
     let pt = |p: ab_glyph::Point| {
@@ -82,22 +80,32 @@ fn glyph_path(ch: char, px_size: f64) -> Option<(vello::kurbo::BezPath, f64)> {
             f64::from(p.y) * f64::from(sf.vertical),
         )
     };
+    // ab_glyph hands over every segment with explicit start AND end
+    // points; consecutive segments of one contour share the shared
+    // point. MoveTo only when disconnected (contour start), continue
+    // otherwise - a MoveTo per segment would shatter the contour into
+    // zero-area fragments and the fill would degenerate.
     let mut path = vello::kurbo::BezPath::new();
+    let mut prev_end: Option<ab_glyph::Point> = None;
     for curve in &outline.curves {
-        match curve {
-            OutlineCurve::Line(a, b) => {
-                path.move_to(pt(*a));
-                path.line_to(pt(*b));
-            }
-            OutlineCurve::Quad(a, c, b) => {
-                path.move_to(pt(*a));
-                path.quad_to(pt(*c), pt(*b));
-            }
-            OutlineCurve::Cubic(a, c1, c2, b) => {
-                path.move_to(pt(*a));
-                path.curve_to(pt(*c1), pt(*c2), pt(*b));
-            }
+        let (start, end) = match curve {
+            OutlineCurve::Line(a, b) => (*a, *b),
+            OutlineCurve::Quad(a, _, b) => (*a, *b),
+            OutlineCurve::Cubic(a, _, _, b) => (*a, *b),
+        };
+        let broken = prev_end.is_none_or(|p| {
+            let d = p - start;
+            d.x * d.x + d.y * d.y > 0.5
+        });
+        if broken {
+            path.move_to(pt(start));
         }
+        match curve {
+            OutlineCurve::Line(_, b) => path.line_to(pt(*b)),
+            OutlineCurve::Quad(_, c, b) => path.quad_to(pt(*c), pt(*b)),
+            OutlineCurve::Cubic(_, c1, c2, b) => path.curve_to(pt(*c1), pt(*c2), pt(*b)),
+        }
+        prev_end = Some(end);
     }
     path.close_path();
     Some((path, advance))
@@ -118,12 +126,21 @@ impl WidgetRenderer for GpuWidgetRenderer {
                 Some((mut path, advance)) => {
                     let shift = vello::kurbo::Affine::translate((pen_x, baseline_y));
                     path.apply_affine(shift);
+                    // CPU flatten: record LINES ONLY. The GPU flatten
+                    // stage's f32 subdivision is fastmath-sensitive and
+                    // Dawn (WebGPU browsers) flushes denormals, which
+                    // collapses nearly-straight quads - glyphs render
+                    // as hollow arcs (vello#2104 class). Flattening on
+                    // the CPU (kurbo, f64, deterministic) makes text
+                    // identical on every backend.
+                    let mut flat = vello::kurbo::BezPath::new();
+                    vello::kurbo::flatten(&path, 0.25, |el| flat.push(el));
                     self.painter.scene_mut().fill(
                         vello::peniko::Fill::NonZero,
                         vello::kurbo::Affine::IDENTITY,
                         &brush,
                         None,
-                        &path,
+                        &flat,
                     );
                     pen_x += advance;
                 }

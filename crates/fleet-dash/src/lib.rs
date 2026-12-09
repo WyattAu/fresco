@@ -120,7 +120,13 @@ impl PacingDashboard {
 /// come from an estate text feed (sys-check output captured to a
 /// file, the discovery index). Deterministic.
 pub fn render_status_overlay(surface: &mut Surface, painter: &mut Painter, lines: &[String]) {
-    let tree = panels::status_lines_tree(lines);
+    let mut tree = panels::status_lines_tree(lines);
+    // Widgets compute; renderers paint - without this the labels have
+    // zero rects and nothing draws.
+    tree.compute(widget_kit::Size2D {
+        width: surface.width() as f64,
+        height: surface.height() as f64,
+    });
     let colors = panels::overlay_colors();
     widget_kit::paint_tree(&tree, surface, painter, &colors);
 }
