@@ -146,6 +146,21 @@ Recommendation: defer until a product needs it. Not scheduled.
    present (wasm32 windowed) is a confirmed want and stays on the
    roadmap behind those. Widget breadth follows the dogfood consumer;
    dependency migrations (taffy 0.16, pollster 1.0) run one per cycle.
+
+   **1.1 cycle CLOSED (2026-12-09)**: all four owner-ordered items
+   shipped - 1.1.0 cut (tag v1.1.0), fleet-dash session 4 (all estate
+   text feeds as panels), 1.1 GPU scene painting (increments 1-4:
+   GpuWidgetRenderer, glyph outlines, present_scene, game wiring),
+   and browser present (b5def33): `GpuPresent::from_canvas` on
+   wgpu's BROWSER_WEBGPU backend, verified in a headed browser on
+   the real compositor. The arc found three real bugs (Queue::present
+   never called; overlay trees never computed; glyph contours
+   shattered per-segment - the text-parity tolerance certified it as
+   AA math, now tightened 30 -> 8). Dependency cycle: taffy 0.16.1,
+   pollster 1.0.3, vello 0.12.1; wgpu 31 upstream-blocked by vello's
+   wgpu ^30 pin. Next-cycle candidates: Android GPU pacing re-measure
+   on the scene path, wgpu 31 when vello unpins, Play-screen GPU
+   wiring.
 6. Continuous: every increment above extends the corpus; the estate
    notes record each closing commit.
 
