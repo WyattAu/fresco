@@ -18,6 +18,7 @@ winit = { version = "0.30" }
 paint-kit = { workspace = true }
 widget-kit = { workspace = true }
 window-kit = { workspace = true, features = ["gpu-present"] }
+fresco-paint-gpu-kit = { workspace = true }
 path-kit = { workspace = true }
 audio-kit = { workspace = true }
 ecs-kit = { workspace = true }

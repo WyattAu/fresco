@@ -203,6 +203,12 @@ impl MenuScreen {
         paint_tree(&self.tree, surface, painter, &self.colors);
     }
 
+    /// Paint through any WidgetRenderer (the GPU scene path records
+    /// the menu into a vello::Scene via GpuWidgetRenderer).
+    pub fn render_into(&self, renderer: &mut dyn widget_kit::render::WidgetRenderer) {
+        widget_kit::render::paint_tree_with(&self.tree, renderer, &self.colors);
+    }
+
     /// The Play button's laid-out rect (oracle use).
     #[must_use]
     pub fn play_rect(&self) -> Option<(f64, f64, f64, f64)> {

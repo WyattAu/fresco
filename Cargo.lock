@@ -1251,6 +1251,7 @@ dependencies = [
  "fresco-audio-kit",
  "fresco-ecs-kit",
  "fresco-fluid-kit",
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-path-kit",
  "fresco-phys-kit",

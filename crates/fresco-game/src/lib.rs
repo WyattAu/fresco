@@ -162,6 +162,18 @@ impl GameApp {
             AppState::Game => self.screen.paint(&mut scene_surface, &mut painter),
         }
         self.scene_painter = Some(painter);
+        // 1.1 increment 4: when the GPU present path is live and the
+        // menu is showing, record the widget tree on the GPU and
+        // present the scene directly - the frame never crosses the
+        // CPU. The CPU paint above still runs: it is the reference for
+        // the oracle, the softbuffer fallback, and the pacing row.
+        let gpu_menu = if self.gpu.is_some() && matches!(self.state, AppState::Menu) {
+            let mut wr = fresco_paint_gpu_kit::widget_renderer::GpuWidgetRenderer::default();
+            self.menu.render_into(&mut wr);
+            Some(wr)
+        } else {
+            None
+        };
         // Return the painted surface BEFORE the blit: it is both the
         // blit source and the inspector's capture source.
         self.scene_surface = Some(scene_surface);
@@ -226,7 +238,10 @@ impl GameApp {
                 u32::try_from(wu).unwrap_or(1),
                 u32::try_from(hu).unwrap_or(1),
             );
-            let pres = gpu.present(scene.data());
+            let pres = match gpu_menu.as_ref() {
+                Some(wr) => gpu.present_scene(wr.painter.scene()),
+                None => gpu.present(scene.data()),
+            };
             self.present_us = present_start.elapsed().as_micros();
             match pres {
                 Ok(()) => {
