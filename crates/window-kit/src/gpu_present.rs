@@ -478,7 +478,7 @@ impl GpuPresent {
     /// [`GpuPresentError::Surface`] when the canvas surface cannot be
     /// created or configured; [`GpuPresentError::NoDevice`] when no
     /// adapter yields a device.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", feature = "web"))]
     pub async fn from_canvas(canvas: web_sys::HtmlCanvasElement) -> Result<Self, GpuPresentError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             display: None,

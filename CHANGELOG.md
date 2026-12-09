@@ -1,5 +1,67 @@
 # CHANGELOG
 
+## 2.0.0 (2026-12-09)
+
+The browser-present release, plus the backend-agnostic sprite
+contract. Two changes are breaking (hence the major); everything
+else is additive on top of 1.1.0.
+
+Breaking:
+
+- **`PaintBackend` routes sprites**: `Atlas::draw`,
+  `DrawListPainter.painter`, and `GameScreen::paint` now take
+  `&mut dyn PaintBackend` (call sites coerce transparently).
+  `Painter`'s trait impl overrides `draw_image_region` and
+  `has_image_support` so the CPU raster keeps drawing through dyn
+  dispatch - the trait's default is a deliberate silent no-op, and
+  the probe contract exists so callers never rely on it.
+- **`window_kit::gpu_present::dims_bytes`** grew the Android
+  present-orientation flag (5 -> 6 x u32).
+
+Additive highlights since 1.1.0:
+
+- **Browser present**: a `web` feature (wasm32) with
+  `GpuPresent::from_canvas` - the recorded Vello scene paints and
+  presents on a WebGPU canvas, async (wasm cannot block on adapter
+  or device requests). Verified in a headed browser on the real
+  compositor; desktop code paths untouched.
+- **GPU images in the recorded scene**: `PaintBackend::draw_image_region`
+  with a `has_image_support` probe; `GpuPainter` records the region
+  via a premultiplied-Rgba8 peniko image (identity-keyed cache, one
+  blob per atlas) under a clip layer. CPU-vs-GPU image parity:
+  block-mean 0 bad / worst 17 / mean 0.90.
+- **The Play screen presents on the GPU**: the game screen draws
+  through `&mut dyn PaintBackend` - rects, round rects, polys and
+  atlas sprite blits all record - when the present path is live.
+  The CPU paint remains the oracle reference, the fallback, and the
+  pacing row.
+- **Android GPU present orientation fix**: on some devices
+  (Samsung panel mounts) the Vulkan swapchain delivered our buffer
+  Y-mirrored while the scene texture is upright (proven by
+  `GpuPresent::debug_dump_scene` on Mali). The dims uniform composes
+  pre-flipped on Android (Android-gated, like the bgra flag).
+  `debug_dump_scene` (new) dumps the raw scene texture for exactly
+  this class of analysis. On-device evidence: the GPU scene path
+  delivers 60.8 fps p50 (vsync-capped) vs 35.6 fps softbuffer, and
+  text renders crisp on Mali after the 1.1-era glyph contour fix.
+- **Glyph contour fix (the 1.1 tolerance lesson)**: `glyph_path` had
+  emitted move_to before every outline segment, shattering each
+  contour into zero-area fragments that the loose text-parity
+  tolerance certified as AA math. Contours now continue across
+  consecutive segments, outlines are CPU-flattened (kurbo f64, tol
+  0.25) so text is line-only in the scene and backend-independent,
+  and the text parity tolerance tightened 30 -> 8.
+- **fleet-dash session 4**: every estate text feed (sys-check,
+  capability discovery, budgets) renders as a bounded dashboard
+  panel; feeds poll at 1 Hz and a missing file is an empty feed,
+  never an error.
+- **Dependency migrations**: taffy 0.7 -> 0.16, pollster 0.4 -> 1.0,
+  vello 0.12.1. wgpu stays 30 (vello pins ^30).
+
+Android still ships the softbuffer present by default (the proven
+path); the GPU path is opt-in via `FORCE_GPU_DEBUG` and now renders
+correctly on-device.
+
 ## 1.1.0 (2026-12-08)
 
 Additive: the GPU scene-painting path. The frame can now be painted

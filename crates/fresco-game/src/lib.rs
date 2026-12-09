@@ -215,6 +215,10 @@ impl GameApp {
         // GPU path stays off for this session (a re-attach PANICS in
         // wgpu-hal with ERROR_NATIVE_WINDOW_IN_USE_KHR); relaunch
         // retries GPU on a fresh window binding.
+        // The GPU present path is native-only (pollster-backed device
+        // setup + the winit window handle); the browser build has no
+        // desktop window to attach to.
+        #[cfg(not(target_arch = "wasm32"))]
         if !self.gpu_session_failed && self.gpu.is_none() {
             // GP-4 GPU present: opt-in via FRESCO_GPU_PRESENT=1.
             // Android ships the proven softbuffer present; the GPU

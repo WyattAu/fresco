@@ -31,34 +31,34 @@ members = [
 ]
 
 [workspace.package]
-version = "1.1.0"
+version = "2.0.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/WyattAu/fresco"
 
 [workspace.dependencies]
-path-kit = { path = "crates/path-kit", package = "fresco-path-kit", version = "1.1.0" }
-phys-kit = { path = "crates/phys-kit", package = "fresco-phys-kit", version = "1.1.0" }
-fluid-kit = { path = "crates/fluid-kit", package = "fresco-fluid-kit", version = "1.1.0" }
-image-fx = { path = "crates/image-fx", package = "fresco-image-fx", version = "1.1.0" }
-fresco-paint-gpu-kit = { path = "crates/paint-gpu-kit", version = "1.1.0" }
-audio-kit = { path = "crates/audio-kit", package = "fresco-audio-kit", version = "1.1.0" }
-fresco-charts = { path = "crates/charts", package = "fresco-charts", version = "1.1.0" }
-video-kit = { path = "crates/video-kit", package = "fresco-video-kit", version = "1.1.0" }
-charts = { path = "crates/charts", version = "1.1.0" }
-fresco-game = { path = "crates/fresco-game", version = "1.1.0" }
-kestrel-gui = { path = "crates/kestrel-gui", version = "1.1.0" }
-ecs-kit = { path = "crates/ecs-kit", package = "fresco-ecs-kit", version = "1.1.0" }
-three-kit = { path = "crates/three-kit", package = "fresco-three-kit", version = "1.1.0" }
-anim-kit = { path = "crates/anim-kit", package = "fresco-anim-kit", version = "1.1.0" }
-scene-kit = { path = "crates/scene-kit", package = "fresco-scene-kit", version = "1.1.0" }
-layout-kit = { path = "crates/layout-kit", package = "fresco-layout-kit", version = "1.1.0" }
-paint-kit = { path = "crates/paint-kit", package = "fresco-paint-kit", version = "1.1.0" }
-text-kit = { path = "crates/text-kit", package = "fresco-text-kit", version = "1.1.0" }
-widget-kit = { path = "crates/widget-kit", package = "fresco-widget-kit", version = "1.1.0" }
-window-kit = { path = "crates/window-kit", package = "fresco-window-kit", version = "1.1.0", default-features = false }
-fx = { path = "crates/fx", package = "fresco-fx", version = "1.1.0" }
+path-kit = { path = "crates/path-kit", package = "fresco-path-kit", version = "2.0.0" }
+phys-kit = { path = "crates/phys-kit", package = "fresco-phys-kit", version = "2.0.0" }
+fluid-kit = { path = "crates/fluid-kit", package = "fresco-fluid-kit", version = "2.0.0" }
+image-fx = { path = "crates/image-fx", package = "fresco-image-fx", version = "2.0.0" }
+fresco-paint-gpu-kit = { path = "crates/paint-gpu-kit", version = "2.0.0" }
+audio-kit = { path = "crates/audio-kit", package = "fresco-audio-kit", version = "2.0.0" }
+fresco-charts = { path = "crates/charts", package = "fresco-charts", version = "2.0.0" }
+video-kit = { path = "crates/video-kit", package = "fresco-video-kit", version = "2.0.0" }
+charts = { path = "crates/charts", version = "2.0.0" }
+fresco-game = { path = "crates/fresco-game", version = "2.0.0" }
+kestrel-gui = { path = "crates/kestrel-gui", version = "2.0.0" }
+ecs-kit = { path = "crates/ecs-kit", package = "fresco-ecs-kit", version = "2.0.0" }
+three-kit = { path = "crates/three-kit", package = "fresco-three-kit", version = "2.0.0" }
+anim-kit = { path = "crates/anim-kit", package = "fresco-anim-kit", version = "2.0.0" }
+scene-kit = { path = "crates/scene-kit", package = "fresco-scene-kit", version = "2.0.0" }
+layout-kit = { path = "crates/layout-kit", package = "fresco-layout-kit", version = "2.0.0" }
+paint-kit = { path = "crates/paint-kit", package = "fresco-paint-kit", version = "2.0.0" }
+text-kit = { path = "crates/text-kit", package = "fresco-text-kit", version = "2.0.0" }
+widget-kit = { path = "crates/widget-kit", package = "fresco-widget-kit", version = "2.0.0" }
+window-kit = { path = "crates/window-kit", package = "fresco-window-kit", version = "2.0.0", default-features = false }
+fx = { path = "crates/fx", package = "fresco-fx", version = "2.0.0" }
 criterion = "0.7"
 
 [profile.release]

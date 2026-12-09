@@ -28,4 +28,4 @@ panic = "deny"
 indexing_slicing = "deny"
 
 [dev-dependencies]
-render-conformance = { path = "../render-conformance", version = "1.1.0" }
+render-conformance = { path = "../render-conformance", version = "2.0.0" }

@@ -16,7 +16,7 @@ serde_json = "1"
 paint-kit = { workspace = true }
 text-kit = { workspace = true }
 fleet-dash = { path = "../fleet-dash" }
-render-conformance = { path = "../render-conformance", version = "1.1.0" }
+render-conformance = { path = "../render-conformance", version = "2.0.0" }
 
 [lints.rust]
 missing_docs = "deny"

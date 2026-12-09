@@ -43,7 +43,7 @@ version = "0.24.1"
 optional = true
 
 [dev-dependencies]
-render-conformance = { path = "../render-conformance", version = "1.1.0" }
+render-conformance = { path = "../render-conformance", version = "2.0.0" }
 ui-text-edit = "0.1"
 
 [lints.rust]
