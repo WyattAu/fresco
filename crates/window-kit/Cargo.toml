@@ -32,7 +32,7 @@ widget-kit = { workspace = true }
 [dev-dependencies]
 paint-kit = { workspace = true }
 fx = { workspace = true }
-fresco-charts = { path = "../charts", version = "1.0.0" }
+fresco-charts = { path = "../charts", version = "1.1.0" }
 fresco-paint-gpu-kit = { path = "../paint-gpu-kit" }
 
 [lints.rust]

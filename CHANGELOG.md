@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 1.1.0 (2026-12-08)
+
+Additive: the GPU scene-painting path. The frame can now be painted
+and presented entirely on the GPU - the widget tree records into a
+Vello scene, text draws as real glyph outlines, and the presenter
+paints the scene directly with no CPU surface and no full-frame
+upload. Every increment is oracle-gated against the CPU reference.
+
+- **Widget tree on the GPU** (`GpuWidgetRenderer`, paint-gpu-kit):
+  the retained tree paints through a WidgetRenderer into a recorded
+  Vello scene; CPU-vs-GPU block-mean 0.11.
+- **Glyph outlines** (increment 2): each glyph's outline curves
+  become kurbo BezPaths filled at the CPU path's exact pen geometry.
+  Text parity against the CPU coverage raster: mean 1.69 - the
+  wedge is antialiasing math only.
+- **`GpuPresent::present_scene(&Scene)`** (increment 3): the Vello
+  renderer lives in the presenter; the scene renders on the GPU then
+  the existing integer NN upscale presents it. The same rect op list
+  through both paths is block-mean 0/0/0.00 (byte-identical).
+- **Game wiring** (increment 4): the menu presents its scene on the
+  GPU when the present path is live; the CPU paint remains the
+  oracle reference, the fallback, and the pacing row.
+
+No API breaks; the GPU scene path stays behind the existing present
+switch.
+
 ## 1.0.0 (2026-12-02)
 
 The first stable release. The parity roadmap is fully executed: a

@@ -16,7 +16,7 @@ plycore = "0.2"
 
 [dev-dependencies]
 fx = { workspace = true }
-render-conformance = { path = "../render-conformance", version = "1.0.0" }
+render-conformance = { path = "../render-conformance", version = "1.1.0" }
 
 [lints.rust]
 missing_docs = "deny"
