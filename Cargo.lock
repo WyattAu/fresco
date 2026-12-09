@@ -1423,6 +1423,9 @@ dependencies = [
  "pollster",
  "softbuffer",
  "vello",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "wgpu",
  "winit",
 ]

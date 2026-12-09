@@ -166,7 +166,9 @@ impl std::error::Error for GpuPresentError {}
 
 /// Adapter + device + queue + the uncaptured-error slot. Mirrors
 /// paint-gpu-kit's OffscreenGpu ladder (duplicated, not shared:
-/// window-kit sits below paint-gpu-kit in the layering).
+/// window-kit sits below paint-gpu-kit in the layering). Native only:
+/// the wasm path awaits the same requests (no blocking allowed).
+#[cfg(not(target_arch = "wasm32"))]
 #[allow(clippy::type_complexity)]
 fn setup_device(
     instance: &wgpu::Instance,
@@ -367,6 +369,7 @@ impl GpuPresent {
     /// [`GpuPresentError::NoDevice`] when no adapter yields a device;
     /// [`GpuPresentError::Surface`] when the window surface cannot be
     /// created or configured.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn for_window(
         window: std::sync::Arc<winit::window::Window>,
     ) -> Result<Self, GpuPresentError> {
@@ -426,6 +429,7 @@ impl GpuPresent {
     ///
     /// # Errors
     /// [`GpuPresentError::NoDevice`] when no adapter yields a device.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn offscreen() -> Result<Self, GpuPresentError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             display: None,
@@ -443,6 +447,74 @@ impl GpuPresent {
             wgpu::TextureFormat::Rgba8Unorm,
             false,
         )
+    }
+
+    /// Browser present (wasm32 + `web`): build a presenter against a
+    /// WebGPU canvas. Async because wasm cannot block on adapter or
+    /// device requests - the caller spawns this (wasm-bindgen-futures).
+    ///
+    /// # Errors
+    /// [`GpuPresentError::Surface`] when the canvas surface cannot be
+    /// created or configured; [`GpuPresentError::NoDevice`] when no
+    /// adapter yields a device.
+    #[cfg(target_arch = "wasm32")]
+    pub async fn from_canvas(canvas: web_sys::HtmlCanvasElement) -> Result<Self, GpuPresentError> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            display: None,
+            backends: wgpu::Backends::BROWSER_WEBGPU,
+            flags: wgpu::InstanceFlags::from_build_config().with_env(),
+            memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+            backend_options: wgpu::BackendOptions::from_env_or_default(),
+        });
+        let (cw, ch) = (canvas.width().max(1), canvas.height().max(1));
+        let surface = instance
+            .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
+            .map_err(|e| GpuPresentError::Surface(e.to_string()))?;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                compatible_surface: Some(&surface),
+                force_fallback_adapter: false,
+                apply_limit_buckets: false,
+            })
+            .await
+            .map_err(|e| GpuPresentError::NoDevice(e.to_string()))?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default())
+            .await
+            .map_err(|e| GpuPresentError::NoDevice(e.to_string()))?;
+        let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let handler_slot = std::sync::Arc::clone(&slot);
+        device.on_uncaptured_error(std::sync::Arc::new(move |e| {
+            if let Ok(mut g) = handler_slot.lock() {
+                *g = Some(format!("{e:?}"));
+            }
+        }));
+        let caps = surface.get_capabilities(&adapter);
+        let format = caps
+            .formats
+            .first()
+            .copied()
+            .ok_or_else(|| GpuPresentError::Surface("no surface formats".to_string()))?;
+        let bgra = format == wgpu::TextureFormat::Bgra8Unorm
+            || format == wgpu::TextureFormat::Bgra8UnormSrgb;
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width: cw,
+            height: ch,
+            present_mode: wgpu::PresentMode::Fifo,
+            alpha_mode: caps
+                .alpha_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+        };
+        surface.configure(&device, &config);
+        Self::from_parts(Some((surface, config)), device, queue, slot, format, bgra)
     }
 
     /// How the most recent acquisition went (diagnostics: a
