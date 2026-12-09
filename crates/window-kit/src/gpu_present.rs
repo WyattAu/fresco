@@ -10,6 +10,8 @@
 //! caller falls back to the softbuffer path (probe-gate doctrine).
 //! GP-5 effects hook in as a post-process pass on this pipeline.
 
+use vello::Scene;
+
 /// The WGSL program: fullscreen triangle, integer NN texel fetch.
 const SHADER: &str = r#"
 struct Dims {
@@ -281,6 +283,8 @@ pub struct GpuPresent {
     error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     /// How the most recent acquisition went.
     last_acquire: AcquireOutcome,
+    /// Vello renderer for GPU-side scene painting (present_scene).
+    vello: vello::Renderer,
 }
 
 impl GpuPresent {
@@ -291,7 +295,7 @@ impl GpuPresent {
         error_slot: std::sync::Arc<std::sync::Mutex<Option<String>>>,
         format: wgpu::TextureFormat,
         bgra: bool,
-    ) -> Self {
+    ) -> Result<Self, GpuPresentError> {
         let pipeline = make_pipeline(&device, format);
         let blur_layout = make_blur_layout(&device);
         let dims_buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -312,12 +316,26 @@ impl GpuPresent {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::RENDER_ATTACHMENT
+                // vello rasterizes through compute into the target.
+                | wgpu::TextureUsages::STORAGE_BINDING,
             view_formats: &[],
         });
         let scene_view = scene_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let bind = make_bind(&device, &pipeline, &dims_buf, &scene_view);
-        Self {
+        let vello = vello::Renderer::new(
+            &device,
+            vello::RendererOptions {
+                use_cpu: false,
+                antialiasing_support: vello::AaSupport::all(),
+                num_init_threads: None,
+                pipeline_cache: None,
+            },
+        )
+        .map_err(|e| GpuPresentError::Gpu(e.to_string()))?;
+        Ok(Self {
             device,
             queue,
             pipeline,
@@ -337,8 +355,9 @@ impl GpuPresent {
             blur: None,
             pending_tint: [0, 0, 0, 0],
             last_acquire: AcquireOutcome::Presented,
+            vello,
             error_slot,
-        }
+        })
     }
 
     /// Build a presenter targeting `window` (wgpu stores the Arc and
@@ -392,14 +411,14 @@ impl GpuPresent {
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
-        Ok(Self::from_parts(
+        Self::from_parts(
             Some((surface, config)),
             device,
             queue,
             error_slot,
             format,
             bgra,
-        ))
+        )
     }
 
     /// Offscreen presenter for the parity oracle: same pipeline, no
@@ -416,14 +435,14 @@ impl GpuPresent {
             backend_options: wgpu::BackendOptions::from_env_or_default(),
         });
         let (_adapter, device, queue, error_slot) = setup_device(&instance)?;
-        Ok(Self::from_parts(
+        Self::from_parts(
             None,
             device,
             queue,
             error_slot,
             wgpu::TextureFormat::Rgba8Unorm,
             false,
-        ))
+        )
     }
 
     /// How the most recent acquisition went (diagnostics: a
@@ -452,7 +471,10 @@ impl GpuPresent {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_DST
+                    | wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::STORAGE_BINDING,
                 view_formats: &[],
             });
             let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
@@ -844,6 +866,124 @@ impl GpuPresent {
         self.queue.submit(Some(encoder.finish()));
         // Dropping the SurfaceTexture presents it (wgpu 30 model);
         // hold it until after submit.
+        drop(frame_guard);
+        if let Ok(slot) = self.error_slot.lock()
+            && let Some(err) = slot.as_ref()
+        {
+            return Err(GpuPresentError::Gpu(err.clone()));
+        }
+        Ok(())
+    }
+
+    /// 1.1 increment 3: paint a Vello scene ON THE GPU and present it -
+    /// no CPU surface, no full-frame upload. The scene renders into the
+    /// logical-size target, then the existing NN upscale pass presents
+    /// it. The CPU blit remains the reference for the parity oracle.
+    ///
+    /// # Errors
+    /// [`GpuPresentError::Gpu`] on vello render or uncaptured device
+    /// errors; [`GpuPresentError::Surface`] when the window surface
+    /// cannot provide a frame.
+    pub fn present_scene(&mut self, scene: &Scene) -> Result<(), GpuPresentError> {
+        if let Ok(mut slot) = self.error_slot.lock() {
+            *slot = None;
+        }
+        if self.dims_dirty {
+            self.queue.write_buffer(
+                &self.dims_buf,
+                0,
+                &dims_bytes(self.scene_lw, self.scene_lh, self.dw, self.dh, self.bgra),
+            );
+            self.dims_dirty = false;
+        }
+        let params = vello::RenderParams {
+            base_color: vello::peniko::Color::TRANSPARENT,
+            width: self.scene_lw,
+            height: self.scene_lh,
+            antialiasing_method: vello::AaConfig::Area,
+        };
+        self.vello
+            .render_to_texture(&self.device, &self.queue, scene, &self.scene_view, &params)
+            .map_err(|e| GpuPresentError::Gpu(e.to_string()))?;
+        self.present_recorded_frame()
+    }
+
+    /// The upscale-and-present half shared by `present` and
+    /// `present_scene`: the scene texture is already populated.
+    fn present_recorded_frame(&mut self) -> Result<(), GpuPresentError> {
+        let mut frame_guard: Option<wgpu::SurfaceTexture> = None;
+        let view = match self.surface.as_ref() {
+            Some((surface, _config)) => {
+                let frame = match surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(frame)
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                        self.last_acquire = AcquireOutcome::Presented;
+                        frame
+                    }
+                    wgpu::CurrentSurfaceTexture::Timeout => {
+                        self.last_acquire = AcquireOutcome::Timeout;
+                        return Ok(());
+                    }
+                    wgpu::CurrentSurfaceTexture::Occluded => {
+                        self.last_acquire = AcquireOutcome::Occluded;
+                        return Ok(());
+                    }
+                    other => {
+                        return Err(GpuPresentError::Surface(format!(
+                            "frame unavailable: {other:?}"
+                        )));
+                    }
+                };
+                let view = frame
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor::default());
+                frame_guard = Some(frame);
+                view
+            }
+            None => {
+                let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("fresco-gpu-oracle-target"),
+                    size: wgpu::Extent3d {
+                        width: self.dw,
+                        height: self.dh,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba8Unorm,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+                self.oracle_tex = Some(tex);
+                view
+            }
+        };
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fresco-gpu-present"),
+            });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("fresco-gpu-present-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit(Some(encoder.finish()));
         drop(frame_guard);
         if let Ok(slot) = self.error_slot.lock()
             && let Some(err) = slot.as_ref()

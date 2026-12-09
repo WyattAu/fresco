@@ -1414,12 +1414,14 @@ version = "1.0.0"
 dependencies = [
  "fresco-charts",
  "fresco-fx",
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-path-kit",
  "fresco-scene-kit",
  "fresco-widget-kit",
  "pollster",
  "softbuffer",
+ "vello",
  "wgpu",
  "winit",
 ]

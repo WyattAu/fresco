@@ -13,7 +13,7 @@ exclude = ["/target"]
 [features]
 default = ["winit"]
 winit = ["dep:winit", "dep:softbuffer"]
-gpu-present = ["dep:wgpu", "dep:pollster", "winit"]
+gpu-present = ["dep:wgpu", "dep:pollster", "dep:vello", "winit"]
 
 [lib]
 name = "window_kit"
@@ -25,6 +25,7 @@ scene-kit = { workspace = true }
 winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
 wgpu = { version = "30", optional = true }
+vello = { version = "0.12", optional = true }
 pollster = { version = "0.4", optional = true }
 widget-kit = { workspace = true }
 
@@ -32,6 +33,7 @@ widget-kit = { workspace = true }
 paint-kit = { workspace = true }
 fx = { workspace = true }
 fresco-charts = { path = "../charts", version = "1.0.0" }
+fresco-paint-gpu-kit = { path = "../paint-gpu-kit" }
 
 [lints.rust]
 missing_docs = "deny"
