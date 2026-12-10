@@ -11,15 +11,17 @@
 //! root/area model), deterministic (Chart.js config reproducibility).
 #![forbid(unsafe_code)]
 
-use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
+use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2, painter::PaintBackend};
 use path_kit::Path;
 
 /// Draw context for chart rendering: surface, painter, animation clock.
 pub struct ChartFx<'a> {
     /// Target surface.
     pub surface: &'a mut Surface,
-    /// Painter scratch.
-    pub painter: &'a mut Painter,
+    /// The drawing backend (CPU raster or a recorded GPU scene) -
+    /// charts draw through the `PaintBackend` contract, so the same
+    /// chart renders on either path.
+    pub painter: &'a mut dyn PaintBackend,
     /// Animation clock in seconds.
     pub t: f64,
 }
@@ -27,7 +29,7 @@ pub struct ChartFx<'a> {
 impl<'a> ChartFx<'a> {
     /// New draw context.
     #[must_use]
-    pub fn new(surface: &'a mut Surface, painter: &'a mut Painter, t: f64) -> Self {
+    pub fn new(surface: &'a mut Surface, painter: &'a mut dyn PaintBackend, t: f64) -> Self {
         ChartFx {
             surface,
             painter,

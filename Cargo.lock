@@ -1218,10 +1218,12 @@ name = "fresco-charts"
 version = "1.2.0"
 dependencies = [
  "fresco-fx",
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-path-kit",
  "plycore",
  "render-conformance",
+ "vello",
 ]
 
 [[package]]
