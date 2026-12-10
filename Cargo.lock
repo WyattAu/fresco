@@ -1350,6 +1350,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fresco-tape-kit"
+version = "1.2.0"
+
+[[package]]
 name = "fresco-text-kit"
 version = "1.2.0"
 dependencies = [

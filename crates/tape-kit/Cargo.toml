@@ -1,0 +1,23 @@
+[package]
+name = "fresco-tape-kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Deterministic synthetic market-data tapes for the fresco quant workshop: seeded generators, versioned format, replay cursors"
+keywords = ["market-data", "synthetic", "deterministic", "quant"]
+categories = ["data-structures", "simulation"]
+
+[lib]
+name = "tape_kit"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

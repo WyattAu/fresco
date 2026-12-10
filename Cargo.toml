@@ -4,6 +4,7 @@ members = [
     "crates/fx",
     "crates/charts",
     "crates/path-kit",
+    "crates/tape-kit",
     "crates/phys-kit",
     "crates/ecs-kit",
     "crates/fluid-kit",
@@ -39,6 +40,7 @@ repository = "https://github.com/WyattAu/fresco"
 
 [workspace.dependencies]
 path-kit = { path = "crates/path-kit", package = "fresco-path-kit", version = "1.2.0" }
+tape-kit = { path = "crates/tape-kit", package = "fresco-tape-kit", version = "1.2.0" }
 phys-kit = { path = "crates/phys-kit", package = "fresco-phys-kit", version = "1.2.0" }
 fluid-kit = { path = "crates/fluid-kit", package = "fresco-fluid-kit", version = "1.2.0" }
 image-fx = { path = "crates/image-fx", package = "fresco-image-fx", version = "1.2.0" }
