@@ -629,6 +629,63 @@ impl Heatmap {
             }
         }
     }
+    /// Q-04: diverging draw - values clamped to [-1, 1], `mid` at 0,
+    /// `low` at -1, `high` at +1 (the correlation-matrix mapping).
+    /// Additive: the default two-stop ramp draw is unchanged.
+    pub fn draw_diverging(
+        &self,
+        fx: &mut ChartFx,
+        rect: Rect,
+        low: [u8; 4],
+        mid: [u8; 4],
+        high: [u8; 4],
+    ) {
+        let rows = self.cells.len();
+        if rows == 0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let Some(cols) = self.cells.first().map(Vec::len) else {
+            return;
+        };
+        if cols == 0 {
+            return;
+        }
+        let cw = rect.width() / cols as f64;
+        let ch = rect.height() / rows as f64;
+        let lerp = |a: u8, b: u8, k: f64| -> u8 {
+            (f64::from(a) + (f64::from(b) - f64::from(a)) * k).round() as u8
+        };
+        for (r, row) in self.cells.iter().enumerate() {
+            for (c, &v) in row.iter().enumerate() {
+                let t = v.clamp(-1.0, 1.0);
+                let color = if t < 0.0 {
+                    let k = -t;
+                    [
+                        lerp(mid[0], low[0], k),
+                        lerp(mid[1], low[1], k),
+                        lerp(mid[2], low[2], k),
+                        255,
+                    ]
+                } else {
+                    let k = t;
+                    [
+                        lerp(mid[0], high[0], k),
+                        lerp(mid[1], high[1], k),
+                        lerp(mid[2], high[2], k),
+                        255,
+                    ]
+                };
+                fill_rect(
+                    fx,
+                    rect.x0 + cw * c as f64,
+                    rect.y0 + ch * r as f64,
+                    cw,
+                    ch,
+                    color,
+                );
+            }
+        }
+    }
 }
 
 /// Correlation matrix: symmetric heatmap with values in [-1, 1] mapped
@@ -1531,6 +1588,96 @@ impl EquityChart {
             let x = x_of(i);
             let y = y_of(*hw);
             fill_rect(fx, x, y, step.max(1.0), 1.0, self.hwm_color);
+        }
+    }
+}
+
+/// One order-book price level: the price and the resting size on
+/// each side.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DepthLevel {
+    /// The level's price (rows render best price first).
+    pub price: f64,
+    /// Resting bid size at this level.
+    pub bid: f64,
+    /// Resting ask size at this level.
+    pub ask: f64,
+}
+
+/// Q-03: the order-book depth ladder. Horizontal bars per price
+/// level - bids extend left of the spine, asks right - with the
+/// spine at the mid. Deterministic: snapshot in, pinned pixels out.
+pub struct DepthLadder {
+    /// The levels, best (highest) price first.
+    pub levels: Vec<DepthLevel>,
+    /// Bid bar color.
+    pub bid_color: [u8; 4],
+    /// Ask bar color.
+    pub ask_color: [u8; 4],
+    /// Mid spine color.
+    pub spine_color: [u8; 4],
+}
+
+impl Default for DepthLadder {
+    fn default() -> Self {
+        Self {
+            levels: Vec::new(),
+            bid_color: [80, 200, 120, 255],
+            ask_color: [220, 80, 80, 255],
+            spine_color: [200, 200, 210, 255],
+        }
+    }
+}
+
+impl DepthLadder {
+    /// New ladder over `levels` (best price first).
+    #[must_use]
+    pub fn new(levels: Vec<DepthLevel>) -> Self {
+        Self {
+            levels,
+            ..Self::default()
+        }
+    }
+
+    /// Draw into `rect`.
+    pub fn draw(&self, fx: &mut ChartFx, rect: Rect) {
+        let n = self.levels.len();
+        if n == 0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let row_h = rect.height() / n as f64;
+        let spine_w = 2.0_f64;
+        let half = (rect.width() - spine_w) * 0.5;
+        let mut max_size = f64::NEG_INFINITY;
+        for level in &self.levels {
+            max_size = max_size.max(level.bid).max(level.ask);
+        }
+        let max_size = max_size.max(f64::EPSILON);
+        // The spine.
+        fill_rect(
+            fx,
+            rect.x0 + rect.width() * 0.5 - spine_w * 0.5,
+            rect.y0,
+            spine_w,
+            rect.height(),
+            self.spine_color,
+        );
+        let spine_left = rect.x0 + rect.width() * 0.5 - spine_w * 0.5;
+        let spine_right = rect.x0 + rect.width() * 0.5 + spine_w * 0.5;
+        for (i, level) in self.levels.iter().enumerate() {
+            let y = rect.y0 + row_h * i as f64;
+            let bar_h = (row_h * 0.7).max(1.0);
+            let y_bar = y + (row_h - bar_h) * 0.5;
+            // Bid: left of the spine.
+            let bid_w = level.bid / max_size * half;
+            if bid_w > 0.5 {
+                fill_rect(fx, spine_left - bid_w, y_bar, bid_w, bar_h, self.bid_color);
+            }
+            // Ask: right of the spine.
+            let ask_w = level.ask / max_size * half;
+            if ask_w > 0.5 {
+                fill_rect(fx, spine_right, y_bar, ask_w, bar_h, self.ask_color);
+            }
         }
     }
 }
