@@ -1,22 +1,29 @@
 # CHANGELOG
 
-## 2.0.0 (2026-12-09)
+## 1.2.0 (2026-12-09)
 
 The browser-present release, plus the backend-agnostic sprite
-contract. Two changes are breaking (hence the major); everything
-else is additive on top of 1.1.0.
+contract. Additive on top of 1.1.0, with one compatibility note:
 
-Breaking:
+Compatibility:
 
 - **`PaintBackend` routes sprites**: `Atlas::draw`,
   `DrawListPainter.painter`, and `GameScreen::paint` now take
-  `&mut dyn PaintBackend` (call sites coerce transparently).
-  `Painter`'s trait impl overrides `draw_image_region` and
-  `has_image_support` so the CPU raster keeps drawing through dyn
-  dispatch - the trait's default is a deliberate silent no-op, and
-  the probe contract exists so callers never rely on it.
+  `&mut dyn PaintBackend`. Existing `&mut Painter` call sites coerce
+  transparently; the estate consumers (all lockstep in this repo)
+  are already on the new signatures. `Painter`'s trait impl
+  overrides `draw_image_region` and `has_image_support` so the CPU
+  raster keeps drawing through dyn dispatch - the trait's default is
+  a deliberate silent no-op, and the probe contract exists so
+  callers never rely on it.
 - **`window_kit::gpu_present::dims_bytes`** grew the Android
-  present-orientation flag (5 -> 6 x u32).
+  present-orientation flag (5 -> 6 x u32); callers update the call.
+
+cargo-semver-checks additionally flags three auto-trait / arity
+changes, owner-accepted for this release (the estate consumers are
+lockstep in this repo): fresco-layout-kit and fresco-widget-kit
+lose one auto-trait impl each (the taffy 0.16 tree and the dyn
+painter field), and the dims_bytes arity change above.
 
 Additive highlights since 1.1.0:
 

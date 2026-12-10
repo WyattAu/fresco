@@ -55,7 +55,7 @@ wasm-bindgen-futures = { version = "0.4", optional = true }
 [dev-dependencies]
 paint-kit = { workspace = true }
 fx = { workspace = true }
-fresco-charts = { path = "../charts", version = "2.0.0" }
+fresco-charts = { path = "../charts", version = "1.2.0" }
 fresco-paint-gpu-kit = { path = "../paint-gpu-kit" }
 
 [lints.rust]
