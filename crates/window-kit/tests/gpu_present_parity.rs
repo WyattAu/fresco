@@ -73,14 +73,14 @@ fn gpu_present_matches_blit_upscaled() {
         u32::try_from(DW).unwrap_or(1),
         u32::try_from(DH).unwrap_or(1),
     );
-    if let Err(e) = gpu.present(s.data()) {
-        eprintln!("skip: GPU present failed: {e}");
-        return;
-    }
-    let Ok(gpu_bytes) = gpu.readback() else {
-        eprintln!("skip: GPU readback failed");
-        return;
-    };
+    // The device was created, so a present or readback failure is a
+    // real break - NEVER a skip. (A skip here certified the 20-byte
+    // dims-buffer regression as green.)
+    gpu.present(s.data())
+        .unwrap_or_else(|e| panic!("GPU present failed: {e}"));
+    let gpu_bytes = gpu
+        .readback()
+        .unwrap_or_else(|e| panic!("GPU readback failed: {e}"));
     let cpu = cpu_blit(&s);
     assert_eq!(
         gpu_bytes.len(),
@@ -185,14 +185,11 @@ fn present_scene_matches_cpu_surface() {
         u32::try_from(DW).unwrap_or(1),
         u32::try_from(DH).unwrap_or(1),
     );
-    if let Err(e) = gpu.present_scene(rec.scene()) {
-        eprintln!("skip: present_scene failed: {e}");
-        return;
-    }
-    let Ok(gpu_bytes) = gpu.readback() else {
-        eprintln!("skip: readback failed");
-        return;
-    };
+    gpu.present_scene(rec.scene())
+        .unwrap_or_else(|e| panic!("present_scene failed: {e}"));
+    let gpu_bytes = gpu
+        .readback()
+        .unwrap_or_else(|e| panic!("readback failed: {e}"));
 
     // Block-mean compare (GP-3 metric).
     let block = 16_usize;

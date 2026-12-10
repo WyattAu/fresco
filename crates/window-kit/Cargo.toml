@@ -22,6 +22,9 @@ web = [
     "dep:web-sys",
     "dep:wasm-bindgen",
     "dep:wasm-bindgen-futures",
+    # Native builds with the web feature still compile the pollster-
+    # based device setup (for_window/offscreen); on wasm it is unused.
+    "dep:pollster",
 ]
 
 [lib]

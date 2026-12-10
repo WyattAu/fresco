@@ -1,39 +1,116 @@
-//! Browser present (wasm32 + WebGPU): the dashboard frame painted as a
-//! Vello scene on a canvas through `GpuPresent::present_scene` - the
-//! same seam the desktop GPU present path uses.
+//! Browser present (wasm32 + WebGPU): the fleet dashboard, live.
+//!
+//! The dashboard frame is CPU-painted (pacing panels from the fresco
+//! game's pacing CSV + every estate text feed as a bounded overlay)
+//! and presented on the canvas through the GPU upload path - the
+//! same architecture as the desktop GPU present (CPU raster, GPU
+//! upscale, no softbuffer). Feeds are fetched from same-origin
+//! `/feeds/*` paths at 1 Hz; a missing or failing feed renders as an
+//! empty panel, never an error (the session-4 contract).
 //!
 //! Build: trunk build (from this crate; Trunk.toml selects this bin
-//! with the `web` feature). On native targets this bin only prints a
-//! build hint.
+//! with the `web` feature). Serve with `scripts/serve-web.sh`, which
+//! mirrors the real feed files into `dist/feeds/`. On native targets
+//! this bin only prints a build hint.
 
 #[cfg(target_arch = "wasm32")]
 mod app {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use fresco_paint_gpu_kit::widget_renderer::GpuWidgetRenderer;
+    use fleet_dash::PacingDashboard;
+    use fleet_dash::feeds::TextFeed;
+    use wasm_bindgen::JsCast as _;
     use wasm_bindgen::prelude::*;
-    use widget_kit::{WidgetColors, WidgetKind, WidgetTree};
-    use window_kit::gpu_present::GpuPresent;
 
-    /// The demo tree: what the page proves, plus the live frame counter.
-    fn demo_tree(frame: u64, width: u32, height: u32) -> WidgetTree {
-        let mut tree = WidgetTree::new();
-        let root = tree.push(WidgetKind::Column { gap: 6.0 });
-        let lines = [
-            "fresco 1.1 - browser present".to_string(),
-            "Vello scene painted on WebGPU".to_string(),
-            format!("frame {frame}"),
-            format!("canvas {width}x{height}"),
-        ];
-        for text in lines {
-            let label = tree.push(WidgetKind::Label {
-                text,
-                px_size: 16.0,
-            });
-            tree.add_child(root, label);
+    /// Same-origin feed URLs (served from `dist/feeds/`).
+    const PACING_URL: &str = "feeds/pacing.csv";
+    const TEXT_FEEDS: [(&str, &str); 3] = [
+        ("syscheck", "feeds/syscheck.txt"),
+        ("discovery", "feeds/latest.md"),
+        ("budget", "feeds/budget.txt"),
+    ];
+
+    /// Shared dashboard state: the fetched feeds and the streaming
+    /// pacing rows. The fetch callbacks write; the render loop reads.
+    struct WebState {
+        feeds: Vec<TextFeed>,
+        dash: PacingDashboard,
+        surface: paint_kit::Surface,
+        painter: paint_kit::Painter,
+        dims: (usize, usize),
+    }
+
+    impl WebState {
+        fn new(cw: u32, ch: u32) -> Self {
+            Self {
+                feeds: TEXT_FEEDS
+                    .iter()
+                    .map(|(name, _)| TextFeed::new(name, None))
+                    .collect(),
+                dash: PacingDashboard::default(),
+                surface: paint_kit::Surface::new(cw as usize, ch as usize).unwrap_or_default(),
+                painter: paint_kit::Painter::default(),
+                dims: (cw as usize, ch as usize),
+            }
         }
-        tree
+
+        fn ensure_dims(&mut self, cw: u32, ch: u32) {
+            let (w, h) = (cw as usize, ch as usize);
+            if self.dims != (w, h) {
+                self.dims = (w, h);
+                self.surface = paint_kit::Surface::new(w, h).unwrap_or_default();
+            }
+        }
+    }
+
+    type SharedState = Rc<RefCell<WebState>>;
+
+    /// Fetch a same-origin text feed and hand the body to `done`
+    /// (None on any failure - an empty feed, never an error).
+    fn fetch_text(url: &'static str, done: Box<dyn FnOnce(Option<String>)>) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let promise = window.fetch_with_str(url);
+        wasm_bindgen_futures::spawn_local(async move {
+            let text = (async {
+                let resp = wasm_bindgen_futures::JsFuture::from(promise).await.ok()?;
+                let resp: web_sys::Response = resp.dyn_into().ok()?;
+                if !resp.ok() {
+                    return None;
+                }
+                let t = wasm_bindgen_futures::JsFuture::from(resp.text().ok()?)
+                    .await
+                    .ok()?;
+                t.as_string()
+            })
+            .await;
+            done(text);
+        });
+    }
+
+    /// One 1 Hz poll: re-fetch every feed and the pacing CSV.
+    fn poll_feeds(state: &SharedState) {
+        fetch_text(PACING_URL, {
+            let state = Rc::clone(state);
+            Box::new(move |text| {
+                if let Some(csv) = text {
+                    state.borrow_mut().dash.refresh(&csv);
+                }
+            })
+        });
+        for (index, (_, url)) in TEXT_FEEDS.iter().enumerate() {
+            fetch_text(url, {
+                let state = Rc::clone(state);
+                Box::new(move |text| {
+                    if let Some(body) = text {
+                        state.borrow_mut().feeds[index].lines =
+                            body.lines().map(str::to_string).collect();
+                    }
+                })
+            });
+        }
     }
 
     fn request_animation_frame(cb: &Closure<dyn FnMut()>) {
@@ -42,9 +119,14 @@ mod app {
         }
     }
 
-    /// Schedule the recursive animation loop: paint the demo tree through
-    /// GpuWidgetRenderer and present the scene on the canvas.
-    fn run_loop(mut gpu: GpuPresent, canvas: web_sys::HtmlCanvasElement, dpr: f64) {
+    /// The render loop: paint the dashboard (pacing panels + feeds
+    /// overlay) and present through the GPU upload path.
+    fn run_loop(
+        mut gpu: window_kit::gpu_present::GpuPresent,
+        canvas: web_sys::HtmlCanvasElement,
+        state: SharedState,
+        dpr: f64,
+    ) {
         let slot: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
         let next = Rc::clone(&slot);
         let mut frame: u64 = 0;
@@ -57,19 +139,22 @@ mod app {
                 canvas.set_height(ch);
             }
             gpu.resize(cw, ch, cw, ch);
-            let mut tree = demo_tree(frame, cw, ch);
-            // Widgets compute; renderers paint.
-            tree.compute(widget_kit::Size2D {
-                width: f64::from(cw),
-                height: f64::from(ch),
-            });
-            let colors = WidgetColors {
-                surface: [24, 26, 32, 255],
-                ..WidgetColors::default()
-            };
-            let mut wr = GpuWidgetRenderer::default();
-            widget_kit::render::paint_tree_with(&tree, &mut wr, &colors);
-            let present = gpu.present_scene(wr.painter.scene());
+            // 1 Hz feed poll: 60 rAF frames at the display's cadence.
+            if frame % 60 == 1 {
+                poll_feeds(&state);
+            }
+            let mut st = state.borrow_mut();
+            st.ensure_dims(cw, ch);
+            let rows: Vec<fleet_dash::feeds::PacingRow> = st.dash.rows().to_vec();
+            let feeds = st.feeds.clone();
+            let state_ref = &mut *st;
+            let WebState {
+                surface, painter, ..
+            } = state_ref;
+            fleet_dash::render_pacing_panels(surface, &rows);
+            fleet_dash::render_feeds_overlay(surface, painter, &feeds);
+            let present = gpu.present(st.surface.data());
+            drop(st);
             if let Some(document) = web_sys::window().and_then(|w| w.document())
                 && let Some(debug) = document.get_element_by_id("debug")
             {
@@ -98,10 +183,12 @@ mod app {
         let dpr = window.device_pixel_ratio().max(1.0);
         canvas.set_width(((f64::from(canvas.client_width()) * dpr).max(1.0)) as u32);
         canvas.set_height(((f64::from(canvas.client_height()) * dpr).max(1.0)) as u32);
+        let state: SharedState =
+            Rc::new(RefCell::new(WebState::new(canvas.width(), canvas.height())));
         let loop_canvas = canvas.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            match GpuPresent::from_canvas(loop_canvas.clone()).await {
-                Ok(gpu) => run_loop(gpu, loop_canvas, dpr),
+            match window_kit::gpu_present::GpuPresent::from_canvas(loop_canvas.clone()).await {
+                Ok(gpu) => run_loop(gpu, loop_canvas, state, dpr),
                 Err(e) => {
                     if let Some(document) = web_sys::window().and_then(|w| w.document()) {
                         document.set_title(&format!("fresco web: {e}"));

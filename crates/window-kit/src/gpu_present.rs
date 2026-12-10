@@ -321,7 +321,12 @@ impl GpuPresent {
         let blur_layout = make_blur_layout(&device);
         let dims_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("fresco-gpu-dims"),
-            size: 20,
+            // 6 x u32: keep in sync with dims_bytes (lw, lh, dw, dh,
+            // bgra, flip_y). A 20-byte buffer here made every
+            // write_buffer a validation error - the whole present path
+            // silently stopped drawing (777b92a regression, caught on
+            // the browser console).
+            size: 24,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1299,7 +1304,8 @@ fn make_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(20),
+                    // 6 x u32 = 24: must match the WGSL Dims struct.
+                    min_binding_size: wgpu::BufferSize::new(24),
                 },
                 count: None,
             },
