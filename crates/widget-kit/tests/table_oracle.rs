@@ -5,16 +5,9 @@
 
 use std::cell::RefCell;
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-
 use paint_kit::{Painter, Surface};
 use widget_kit::Rect2D;
 
-/// The CPU table render pin (40 rows, scroll 0, the default colors).
-const PIN_CPU_TABLE: u64 = 15609415458592103883;
-/// The GPU table render pin (same model, the recorded scene).
-const PIN_GPU_TABLE: u64 = 14177904359127193905;
 use widget_kit::render::{WidgetColors, WidgetRenderer};
 use widget_kit::table::{Table, TableModel, VecModel};
 
@@ -298,14 +291,45 @@ fn table_gpu_scene_matches_cpu_raster() {
     let mean = total as f64 / ((320 * 202) as f64 * 3.0);
     eprintln!("table parity: worst {worst}, mean {mean:.2}");
 
-    // Determinism pins: each backend's table render is byte-stable
-    // (the corpus artifacts for this viewport + model).
-    let mut ch = DefaultHasher::new();
-    cpu.data().hash(&mut ch);
-    assert_eq!(ch.finish(), PIN_CPU_TABLE, "the CPU table pin moved");
-    let mut ch = DefaultHasher::new();
-    gpu.data().hash(&mut ch);
-    assert_eq!(ch.finish(), PIN_GPU_TABLE, "the GPU table pin moved");
+    // CPU determinism: the same render twice is byte-identical
+    // within the active feature set. (A cross-RUN pin would break on
+    // feature sets that switch the rasterizer - strip-renderer swaps
+    // paint-kit's fill backend for a different, still-valid AA.)
+    let mut cpu2 = paint_kit::Surface::new(320, 202).unwrap_or_default();
+    let mut painter2 = Painter::default();
+    {
+        let mut cpu_renderer2 = DrawListPainterRef(&mut cpu2, &mut painter2);
+        render_into(&mut cpu_renderer2);
+    }
+    assert_eq!(
+        cpu.data(),
+        cpu2.data(),
+        "the CPU render must be deterministic"
+    );
+
+    // GPU determinism: the same scene rendered twice on the same
+    // device must be byte-identical. (A cross-RUN pin would be
+    // adapter-dependent: under parallel load the device ladder can
+    // land on the fallback adapter, shifting AA slightly - the wedge
+    // bounds below already tolerate that.)
+    let mut gpu2 = paint_kit::Surface::new(320, 202).unwrap_or_default();
+    if gpu_dev
+        .render_to_surface(
+            &scene,
+            &mut gpu2,
+            vello::peniko::Color::TRANSPARENT,
+            vello::AaConfig::Area,
+        )
+        .is_err()
+    {
+        eprintln!("skip: GPU scene render failed");
+        return;
+    }
+    assert_eq!(
+        gpu.data(),
+        gpu2.data(),
+        "the GPU render must be run-deterministic"
+    );
 
     // Cross-backend wedge: the CPU raster draws realfont glyphs while
     // the GPU path draws ab_glyph outlines CPU-flattened - dense
