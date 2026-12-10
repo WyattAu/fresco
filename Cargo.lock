@@ -1413,12 +1413,14 @@ dependencies = [
  "accesskit_unix",
  "color-kit",
  "fresco-layout-kit",
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-scene-kit",
  "fresco-text-kit",
  "render-conformance",
  "theme-kit",
  "ui-text-edit",
+ "vello",
 ]
 
 [[package]]

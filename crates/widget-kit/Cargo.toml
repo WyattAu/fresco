@@ -43,8 +43,10 @@ version = "0.24.1"
 optional = true
 
 [dev-dependencies]
+fresco-paint-gpu-kit = { path = "../paint-gpu-kit" }
 render-conformance = { path = "../render-conformance", version = "1.2.0" }
 ui-text-edit = "0.1"
+vello = "0.12"
 
 [lints.rust]
 missing_docs = "deny"

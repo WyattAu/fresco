@@ -35,6 +35,7 @@ pub mod a11y_server;
 pub mod accesskit_bridge;
 pub mod event;
 pub mod render;
+pub mod table;
 pub mod theme;
 
 pub use a11y::emit_a11y_tree;
