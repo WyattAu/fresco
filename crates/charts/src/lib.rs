@@ -1408,3 +1408,144 @@ impl CandleChart {
         }
     }
 }
+
+/// Equity / drawdown chart: the strategy curve as a filled area, the
+/// running high-water mark above it, and the drawdown spans shaded
+/// between. Optional log y-scale (equity curves are multiplicative).
+/// Deterministic: same curve in, same pixels out, on every backend.
+pub struct EquityChart {
+    /// The equity values, index-ordered left to right.
+    pub values: Vec<f64>,
+    /// Map the y axis logarithmically (for multiplicative curves).
+    pub log_scale: bool,
+    /// Drawdown shading color.
+    pub drawdown_color: [u8; 4],
+    /// Equity area color.
+    pub area_color: [u8; 4],
+    /// High-water mark line color.
+    pub hwm_color: [u8; 4],
+}
+
+impl Default for EquityChart {
+    fn default() -> Self {
+        Self {
+            values: Vec::new(),
+            log_scale: false,
+            drawdown_color: [200, 80, 80, 90],
+            area_color: [80, 140, 220, 160],
+            hwm_color: [220, 200, 90, 255],
+        }
+    }
+}
+
+impl EquityChart {
+    /// New chart over `values`.
+    #[must_use]
+    pub fn new(values: Vec<f64>) -> Self {
+        Self {
+            values,
+            ..Self::default()
+        }
+    }
+
+    /// The running high-water mark series.
+    #[must_use]
+    pub fn high_water_mark(values: &[f64]) -> Vec<f64> {
+        let mut hwm = Vec::with_capacity(values.len());
+        let mut peak = f64::NEG_INFINITY;
+        for v in values {
+            peak = peak.max(*v);
+            hwm.push(peak);
+        }
+        hwm
+    }
+
+    fn y_map(&self, v: f64, lo: f64, range: f64, y0: f64, h: f64) -> f64 {
+        let mapped = if self.log_scale {
+            (v.max(1e-9)).ln()
+        } else {
+            v
+        };
+        let mapped_lo = if self.log_scale {
+            (lo.max(1e-9)).ln()
+        } else {
+            lo
+        };
+        let mapped_range = (range).max(f64::EPSILON);
+        y0 + h - (mapped - mapped_lo) / mapped_range * h
+    }
+
+    /// Draw into `rect`.
+    pub fn draw(&self, fx: &mut ChartFx, rect: Rect) {
+        let n = self.values.len();
+        if n < 2 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let transform = |v: f64| if self.log_scale { v.max(1e-9).ln() } else { v };
+        let mapped: Vec<f64> = self.values.iter().map(|v| transform(*v)).collect();
+        let m_lo = mapped.iter().cloned().fold(f64::INFINITY, f64::min);
+        let m_hi = mapped.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let range = (m_hi - m_lo).abs().max(f64::EPSILON) * 1.06;
+        let step = rect.width() / (n - 1) as f64;
+        let x_of = |i: usize| rect.x0 + step * i as f64;
+        let y_of = |mv: f64| rect.y0 + rect.height() - ((mv - m_lo) / range) * rect.height();
+
+        // High-water mark in mapped space.
+        let mut hwm_mapped = Vec::with_capacity(n);
+        let mut peak = f64::NEG_INFINITY;
+        for mv in &mapped {
+            peak = peak.max(*mv);
+            hwm_mapped.push(peak);
+        }
+
+        // Drawdown spans: shade between the HWM and the curve. One
+        // column strip per point (deterministic, degenerate-free:
+        // zero-width spans draw nothing).
+        for i in 0..n {
+            let dd = hwm_mapped[i] - mapped[i];
+            if dd <= 0.0 {
+                continue;
+            }
+            let x = x_of(i);
+            let w = step.max(1.0);
+            let y_top = y_of(hwm_mapped[i]);
+            let y_bot = y_of(mapped[i]);
+            fill_rect(
+                fx,
+                x,
+                y_top,
+                w,
+                (y_bot - y_top).max(0.0),
+                self.drawdown_color,
+            );
+        }
+
+        // Equity area under the curve.
+        let mut area = Path::new();
+        for (i, mv) in mapped.iter().enumerate() {
+            let p = Vec2::new(x_of(i), y_of(*mv));
+            if i == 0 {
+                area.move_to(p);
+            } else {
+                area.line_to(p);
+            }
+        }
+        area.line_to(Vec2::new(x_of(n - 1), rect.y1));
+        area.line_to(Vec2::new(x_of(0), rect.y1));
+        area.close();
+        fx.painter.fill_path(
+            fx.surface,
+            &area,
+            paint_kit::Affine::IDENTITY,
+            paint_kit::FillRule::NonZero,
+            &Paint::from(Solid::new(self.area_color)),
+        );
+
+        // High-water mark line: 1px steps.
+        for i in 0..n {
+            let x = x_of(i);
+            let y = y_of(hwm_mapped[i]);
+            fill_rect(fx, x, y, step.max(1.0), 1.0, self.hwm_color);
+        }
+    }
+}

@@ -20,6 +20,8 @@ pub mod widget_renderer;
 pub use offscreen::{GpuRenderError, OffscreenGpu, gpu_adapter_available};
 
 /// The Vello-recording paint backend (GP-2.1).
+/// GPU paint backend: records the PaintBackend contract into a Vello
+/// scene (GP-2), parity-gated against the CPU reference.
 pub struct GpuPainter {
     scene: Scene,
     tolerance: f64,
@@ -230,14 +232,51 @@ impl PaintBackend for GpuPainter {
     fn fill_path(
         &mut self,
         _surface: &mut Surface,
-        _path: &Path,
-        _transform: Affine,
-        _rule: FillRule,
-        _paint: &Paint,
+        path: &Path,
+        transform: Affine,
+        rule: FillRule,
+        paint: &Paint,
     ) {
-        // GP-2.1 scope: path fills land with the wgpu readback
-        // (GP-2.2) — recorded as skipped, documented.
-        self.ops_skipped += 1;
+        // F-05: path fills record into the scene (kurbo BezPath from
+        // the path-kit segments). Sparklines, area fills, and the
+        // equity chart all land here.
+        let mut bezpath = vello::kurbo::BezPath::new();
+        for seg in path.segments() {
+            match seg {
+                path_kit::PathSeg::MoveTo(p) => {
+                    bezpath.move_to(vello::kurbo::Point::new(p.x, p.y));
+                }
+                path_kit::PathSeg::LineTo(p) => {
+                    bezpath.line_to(vello::kurbo::Point::new(p.x, p.y));
+                }
+                path_kit::PathSeg::QuadTo { ctrl, end } => {
+                    bezpath.quad_to(
+                        vello::kurbo::Point::new(ctrl.x, ctrl.y),
+                        vello::kurbo::Point::new(end.x, end.y),
+                    );
+                }
+                path_kit::PathSeg::CubicTo { c1, c2, end } => {
+                    bezpath.curve_to(
+                        vello::kurbo::Point::new(c1.x, c1.y),
+                        vello::kurbo::Point::new(c2.x, c2.y),
+                        vello::peniko::kurbo::Point::new(end.x, end.y),
+                    );
+                }
+                path_kit::PathSeg::Close => bezpath.close_path(),
+            }
+        }
+        let fill = match rule {
+            FillRule::NonZero => vello::peniko::Fill::NonZero,
+            FillRule::EvenOdd => vello::peniko::Fill::EvenOdd,
+        };
+        self.scene.fill(
+            fill,
+            vello::kurbo::Affine::new(transform.coeff),
+            &Self::brush(paint),
+            None,
+            &bezpath,
+        );
+        self.ops_recorded += 1;
     }
 
     fn fill_polys(
