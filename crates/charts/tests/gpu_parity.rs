@@ -6,7 +6,6 @@
 use fresco_charts::{BarChart, ChartFx, Sparkline};
 use fresco_paint_gpu_kit::GpuPainter;
 use fresco_paint_gpu_kit::offscreen::OffscreenGpu;
-use paint_kit::painter::PaintBackend;
 use paint_kit::{Paint, Rect, Solid, Surface, Vec2};
 
 const W: usize = 192;

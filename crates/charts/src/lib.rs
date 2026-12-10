@@ -11,7 +11,7 @@
 //! root/area model), deterministic (Chart.js config reproducibility).
 #![forbid(unsafe_code)]
 
-use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2, painter::PaintBackend};
+use paint_kit::{Paint, Rect, Solid, Surface, Vec2, painter::PaintBackend};
 use path_kit::Path;
 
 /// Draw context for chart rendering: surface, painter, animation clock.
