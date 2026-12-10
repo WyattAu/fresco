@@ -1460,21 +1460,6 @@ impl EquityChart {
         hwm
     }
 
-    fn y_map(&self, v: f64, lo: f64, range: f64, y0: f64, h: f64) -> f64 {
-        let mapped = if self.log_scale {
-            (v.max(1e-9)).ln()
-        } else {
-            v
-        };
-        let mapped_lo = if self.log_scale {
-            (lo.max(1e-9)).ln()
-        } else {
-            lo
-        };
-        let mapped_range = (range).max(f64::EPSILON);
-        y0 + h - (mapped - mapped_lo) / mapped_range * h
-    }
-
     /// Draw into `rect`.
     pub fn draw(&self, fx: &mut ChartFx, rect: Rect) {
         let n = self.values.len();
@@ -1501,15 +1486,15 @@ impl EquityChart {
         // Drawdown spans: shade between the HWM and the curve. One
         // column strip per point (deterministic, degenerate-free:
         // zero-width spans draw nothing).
-        for i in 0..n {
-            let dd = hwm_mapped[i] - mapped[i];
+        for (i, (mv, hw)) in mapped.iter().zip(hwm_mapped.iter()).enumerate() {
+            let dd = hw - mv;
             if dd <= 0.0 {
                 continue;
             }
             let x = x_of(i);
             let w = step.max(1.0);
-            let y_top = y_of(hwm_mapped[i]);
-            let y_bot = y_of(mapped[i]);
+            let y_top = y_of(*hw);
+            let y_bot = y_of(*mv);
             fill_rect(
                 fx,
                 x,
@@ -1542,9 +1527,9 @@ impl EquityChart {
         );
 
         // High-water mark line: 1px steps.
-        for i in 0..n {
+        for (i, hw) in hwm_mapped.iter().enumerate() {
             let x = x_of(i);
-            let y = y_of(hwm_mapped[i]);
+            let y = y_of(*hw);
             fill_rect(fx, x, y, step.max(1.0), 1.0, self.hwm_color);
         }
     }
