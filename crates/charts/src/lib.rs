@@ -1312,3 +1312,99 @@ impl Crosshair {
         fill_rect(fx, rect.x0, y - 0.5, rect.width(), 1.0, self.color);
     }
 }
+
+/// One OHLCV observation (prices + volume). `tape-kit` tapes convert
+/// into these.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Candle {
+    /// Open.
+    pub o: f64,
+    /// High.
+    pub h: f64,
+    /// Low.
+    pub l: f64,
+    /// Close.
+    pub c: f64,
+    /// Volume.
+    pub v: f64,
+}
+
+/// Candlestick chart: one wick + body per OHLCV observation, an
+/// optional volume band, bullish/bearish coloring. Deterministic:
+/// same candles in, same pixels out, on every backend.
+pub struct CandleChart {
+    /// The candles, index-ordered left to right.
+    pub candles: Vec<Candle>,
+}
+
+impl CandleChart {
+    /// New chart over `candles`.
+    #[must_use]
+    pub fn new(candles: Vec<Candle>) -> Self {
+        Self { candles }
+    }
+
+    /// Draw into `rect`. With `volume` on, the bottom fifth of the
+    /// rect is a volume band scaled to the max volume.
+    pub fn draw(&self, fx: &mut ChartFx, rect: Rect, volume: bool) {
+        let n = self.candles.len();
+        if n == 0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return;
+        }
+        let band_h = if volume { rect.height() * 0.2 } else { 0.0 };
+        let price_h = (rect.height() - band_h).max(1.0);
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        let mut max_v = f64::NEG_INFINITY;
+        for c in &self.candles {
+            lo = lo.min(c.l);
+            hi = hi.max(c.h);
+            max_v = max_v.max(c.v);
+        }
+        let range = (hi - lo).abs().max(f64::EPSILON) * 1.06;
+        let mid = (hi + lo) * 0.5;
+        let (_, y_hi) = (mid - range * 0.5, mid + range * 0.5);
+        let y_of =
+            |price: f64| -> f64 { rect.y0 + (y_hi - price) / range.max(f64::EPSILON) * price_h };
+        let bar_w = rect.width() / n as f64;
+        let body_w = (bar_w * 0.6).max(1.0);
+        let wick_w = (bar_w * 0.10).max(1.0);
+        for (i, candle) in self.candles.iter().enumerate() {
+            let cx = rect.x0 + bar_w * (i as f64 + 0.5);
+            // Wick: high -> low.
+            fill_rect(
+                fx,
+                cx - wick_w * 0.5,
+                y_of(candle.h),
+                wick_w,
+                (y_of(candle.l) - y_of(candle.h)).max(1.0),
+                [140, 142, 150, 255],
+            );
+            // Body: open -> close, min 1px tall.
+            let bull = candle.c >= candle.o;
+            let (top, bottom) = if bull {
+                (candle.c, candle.o)
+            } else {
+                (candle.o, candle.c)
+            };
+            let color = if bull {
+                [80, 200, 120, 255]
+            } else {
+                [220, 80, 80, 255]
+            };
+            let by = y_of(top);
+            let bh = (y_of(bottom) - by).max(1.0);
+            fill_rect(fx, cx - body_w * 0.5, by, body_w, bh, color);
+            // Volume band.
+            if volume && max_v > 0.0 {
+                let vh = candle.v / max_v * band_h;
+                let vcolor = if bull {
+                    [80, 200, 120, 140]
+                } else {
+                    [220, 80, 80, 140]
+                };
+                fill_rect(fx, cx - body_w * 0.5, rect.y1 - vh, body_w, vh, vcolor);
+            }
+        }
+    }
+}

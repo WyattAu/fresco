@@ -16,6 +16,7 @@ plycore = "0.2"
 
 [dev-dependencies]
 fresco-paint-gpu-kit = { path = "../paint-gpu-kit", default-features = false }
+tape-kit = { path = "../tape-kit", package = "fresco-tape-kit" }
 vello = "0.12"
 fx = { workspace = true }
 render-conformance = { path = "../render-conformance", version = "1.2.0" }

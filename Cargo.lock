@@ -1221,6 +1221,7 @@ dependencies = [
  "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-path-kit",
+ "fresco-tape-kit",
  "plycore",
  "render-conformance",
  "vello",
