@@ -7,6 +7,7 @@
 //! Every panel render is deterministic: same rows in, same pixels
 //! out - the corpus test pins the composed frame.
 
+pub mod cache;
 pub mod feeds;
 pub mod panels;
 
@@ -141,4 +142,71 @@ pub fn render_feeds_overlay(
 ) {
     let lines = feeds::display_lines(feeds, panels::PER_FEED_LINES);
     render_status_overlay(surface, painter, &lines);
+}
+
+/// ADR-0007 L0: the no-damage render seam. `render` returns the frame
+/// bytes to present, or None when the signature (feed lines, pacing
+/// rows, dims) is unchanged - in which case paint AND present are
+/// skipped and the compositor holds the last frame. The through-cache
+/// bytes are byte-exact with a direct render (the oracle pins it).
+#[derive(Default)]
+pub struct DashFrame {
+    last_sig: u64,
+    last_dims: (u32, u32),
+    last_frame: Option<Vec<u8>>,
+    renders: u64,
+    painter: Painter,
+}
+
+impl DashFrame {
+    /// New frame cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Frames rendered since construction (vs loop frames: the skip
+    /// ratio is the ADR-0007 evidence).
+    #[must_use]
+    pub fn renders(&self) -> u64 {
+        self.renders
+    }
+
+    /// Paint + compose the dashboard, or skip. `w`/`h` are the
+    /// physical pixel dims.
+    pub fn render(
+        &mut self,
+        dash: &PacingDashboard,
+        feeds: &[feeds::TextFeed],
+        w: u32,
+        h: u32,
+    ) -> Option<&[u8]> {
+        // Signature over the inputs: composed feed lines, every
+        // pacing row's raw fields, and the dims.
+        let mut sig_bytes = Vec::new();
+        for line in feeds::display_lines(feeds, panels::PER_FEED_LINES) {
+            sig_bytes.extend_from_slice(line.as_bytes());
+            sig_bytes.push(b'\n');
+        }
+        for row in dash.rows() {
+            sig_bytes.extend_from_slice(&row.frame.to_le_bytes());
+            sig_bytes.extend_from_slice(&row.paint_us.to_le_bytes());
+            sig_bytes.extend_from_slice(&row.present_us.unwrap_or(0).to_le_bytes());
+            sig_bytes.extend_from_slice(&row.fps_milli.to_le_bytes());
+        }
+        sig_bytes.extend_from_slice(&w.to_le_bytes());
+        sig_bytes.extend_from_slice(&h.to_le_bytes());
+        let sig = cache::fnv64(&sig_bytes);
+        if self.last_sig == sig && self.last_dims == (w, h) && self.last_frame.is_some() {
+            return None; // unchanged: paint and present both skipped
+        }
+        let mut surface = Surface::new(w as usize, h as usize).unwrap_or_default();
+        render_pacing_panels(&mut surface, dash.rows());
+        render_feeds_overlay(&mut surface, &mut self.painter, feeds);
+        self.last_frame = Some(surface.data().to_vec());
+        self.last_sig = sig;
+        self.last_dims = (w, h);
+        self.renders += 1;
+        self.last_frame.as_deref()
+    }
 }

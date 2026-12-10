@@ -36,10 +36,9 @@ struct FleetSink {
     text_feeds: Vec<TextFeed>,
     last_feed_poll: Option<Instant>,
     last_status_poll: Option<Instant>,
-    surface: paint_kit::Surface,
-    painter: paint_kit::Painter,
-    last_dims: (usize, usize),
+    frame: fleet_dash::DashFrame,
     frames: u64,
+    renders: u64,
     refreshes: u64,
 }
 
@@ -85,10 +84,9 @@ impl FleetSink {
             text_feeds,
             last_feed_poll: None,
             last_status_poll: None,
-            surface: paint_kit::Surface::new(640, 400).unwrap_or_default(),
-            painter: paint_kit::Painter::default(),
-            last_dims: (0, 0),
+            frame: fleet_dash::DashFrame::new(),
             frames: 0,
+            renders: 0,
             refreshes: 0,
         }
     }
@@ -132,26 +130,20 @@ impl EventSink for FleetSink {
             Event::RedrawRequested | Event::Resized(_) => {
                 self.poll_refresh();
                 let phys = window.physical_size();
-                let (w, h) = (phys.width as usize, phys.height as usize);
-                if self.last_dims != (w, h) {
-                    self.last_dims = (w, h);
-                    self.surface = paint_kit::Surface::new(w, h).unwrap_or_default();
+                let (w, h) = (phys.width, phys.height);
+                // ADR-0007 L0: paint+present only when the render
+                // inputs changed; the compositor holds the last frame
+                // otherwise.
+                if let Some(bytes) = self.frame.render(&self.dash, &self.text_feeds, w, h) {
+                    let _ = present.present(window.id(), w, h, bytes);
+                    self.renders += 1;
                 }
-                self.dash.render(&mut self.surface);
-                let has_lines = self.text_feeds.iter().any(|f| !f.lines.is_empty());
-                if has_lines {
-                    fleet_dash::render_feeds_overlay(
-                        &mut self.surface,
-                        &mut self.painter,
-                        &self.text_feeds,
-                    );
-                }
-                let _ = present.present(window.id(), phys.width, phys.height, self.surface.data());
                 self.frames += 1;
                 if self.frames.is_multiple_of(120) {
                     println!(
-                        "[fleet-dash] frame {} rows {} refreshes {}",
+                        "[fleet-dash] frame {} renders {} rows {} refreshes {}",
                         self.frames,
+                        self.renders,
                         self.dash.rows().len(),
                         self.refreshes
                     );

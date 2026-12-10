@@ -36,8 +36,8 @@ mod app {
     struct WebState {
         feeds: Vec<TextFeed>,
         dash: PacingDashboard,
-        surface: paint_kit::Surface,
-        painter: paint_kit::Painter,
+        /// ADR-0007 L0: the no-damage render seam.
+        frame: fleet_dash::DashFrame,
         dims: (usize, usize),
     }
 
@@ -49,18 +49,13 @@ mod app {
                     .map(|(name, _)| TextFeed::new(name, None))
                     .collect(),
                 dash: PacingDashboard::default(),
-                surface: paint_kit::Surface::new(cw as usize, ch as usize).unwrap_or_default(),
-                painter: paint_kit::Painter::default(),
+                frame: fleet_dash::DashFrame::new(),
                 dims: (cw as usize, ch as usize),
             }
         }
 
         fn ensure_dims(&mut self, cw: u32, ch: u32) {
-            let (w, h) = (cw as usize, ch as usize);
-            if self.dims != (w, h) {
-                self.dims = (w, h);
-                self.surface = paint_kit::Surface::new(w, h).unwrap_or_default();
-            }
+            self.dims = (cw as usize, ch as usize);
         }
     }
 
@@ -143,18 +138,20 @@ mod app {
             if frame % 60 == 1 {
                 poll_feeds(&state);
             }
-            let mut st = state.borrow_mut();
-            st.ensure_dims(cw, ch);
-            let rows: Vec<fleet_dash::feeds::PacingRow> = st.dash.rows().to_vec();
-            let feeds = st.feeds.clone();
-            let state_ref = &mut *st;
-            let WebState {
-                surface, painter, ..
-            } = state_ref;
-            fleet_dash::render_pacing_panels(surface, &rows);
-            fleet_dash::render_feeds_overlay(surface, painter, &feeds);
-            let present = gpu.present(st.surface.data());
-            drop(st);
+            let present_bytes = {
+                let mut st = state.borrow_mut();
+                st.ensure_dims(cw, ch);
+                // ADR-0007 L0: paint+present only on input change; the
+                // canvas holds the last frame otherwise.
+                let WebState {
+                    frame, dash, feeds, ..
+                } = &mut *st;
+                frame.render(dash, feeds, cw, ch).map(|b| b.to_vec())
+            };
+            let present = match present_bytes {
+                Some(bytes) => gpu.present(&bytes),
+                None => Ok(()),
+            };
             if let Some(document) = web_sys::window().and_then(|w| w.document())
                 && let Some(debug) = document.get_element_by_id("debug")
             {
