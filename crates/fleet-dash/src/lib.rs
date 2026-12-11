@@ -13,6 +13,7 @@ pub mod compare;
 pub mod feeds;
 pub mod panels;
 pub mod replay;
+pub mod workshop;
 
 use fresco_charts::{BarChart, ChartFx, Sparkline};
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
