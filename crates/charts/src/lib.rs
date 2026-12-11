@@ -1540,27 +1540,34 @@ impl EquityChart {
             hwm_mapped.push(peak);
         }
 
-        // Drawdown spans: shade between the HWM and the curve. One
-        // column strip per point (deterministic, degenerate-free:
-        // zero-width spans draw nothing).
-        for (i, (mv, hw)) in mapped.iter().zip(hwm_mapped.iter()).enumerate() {
-            let dd = hw - mv;
-            if dd <= 0.0 {
-                continue;
+        // Drawdown spans: ONE polygon between the HWM (top edge) and
+        // the curve (bottom edge), batched into a single fill - the
+        // per-strip form painted 2 translucent seams at every point
+        // boundary. HWM >= curve everywhere by construction, so the
+        // band is the exact drawdown region.
+        let mut dd_path = Path::new();
+        // Top edge: the HWM, left to right.
+        for (i, hw) in hwm_mapped.iter().enumerate() {
+            let p = Vec2::new(x_of(i), y_of(*hw));
+            if i == 0 {
+                dd_path.move_to(p);
+            } else {
+                dd_path.line_to(p);
             }
-            let x = x_of(i);
-            let w = step.max(1.0);
-            let y_top = y_of(*hw);
-            let y_bot = y_of(*mv);
-            fill_rect(
-                fx,
-                x,
-                y_top,
-                w,
-                (y_bot - y_top).max(0.0),
-                self.drawdown_color,
-            );
         }
+        // Bottom edge: the curve, right to left (HWM >= curve always,
+        // so the closed band is the exact drawdown region).
+        for (i, mv) in mapped.iter().enumerate().rev() {
+            dd_path.line_to(Vec2::new(x_of(i), y_of(*mv)));
+        }
+        dd_path.close();
+        fx.painter.fill_path(
+            fx.surface,
+            &dd_path,
+            paint_kit::Affine::IDENTITY,
+            paint_kit::FillRule::NonZero,
+            &Paint::from(Solid::new(self.drawdown_color)),
+        );
 
         // Equity area under the curve.
         let mut area = Path::new();

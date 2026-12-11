@@ -86,4 +86,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
+      - name: Install ALSA + fontconfig headers (audio/video features)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
       - run: cargo check --workspace --all-features

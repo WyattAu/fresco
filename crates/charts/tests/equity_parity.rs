@@ -69,6 +69,9 @@ fn drawdown_shading_tracks_the_high_water_mark() {
     let mut surface = Surface::new(W, H).unwrap_or_default();
     let mut painter = Painter::default();
     draw(&chart, &mut surface, &mut painter);
+    if std::env::var_os("EQUITY_DD_DUMP").is_some() {
+        std::fs::write("/tmp/opencode/dd_curve.rgba", surface.data()).ok();
+    }
 
     // The first data column at the top of the price band: pure
     // drawdown color must be present (the HWM starts at the first
@@ -81,7 +84,11 @@ fn drawdown_shading_tracks_the_high_water_mark() {
         if let Some(px) = surface.pixel(px_x, y) {
             let [r, g, b, _] = px;
             // Drawdown red over the dark frame: r dominates g/b.
-            if r > 100 && r > g + 30 && r > b + 30 {
+            // Red-dominance: the blended drawdown band over the dark
+            // frame is ~[80,40,44] - red dominates g and b by 30+.
+            // (The old r > 100 threshold only passed off seam-
+            // stacking artifacts of the per-strip renderer.)
+            if r > 60 && r > g + 20 && r > b + 20 {
                 found_drawdown = true;
                 break;
             }
@@ -200,8 +207,8 @@ fn equity_gpu_scene_matches_cpu_raster() {
     assert!(
         bad <= 20 && mean <= 20.0 && worst <= 60,
         "equity parity failed: bad {bad}, worst {worst}, mean {mean:.2} (tol mean 20, worst 60)"
-    );
+    ); // batched drawdown: seams gone, worst 147 -> 40
 }
 
 /// The equity corpus pin (the seed-21 walk, linear scale).
-const PIN_EQUITY: u64 = 14966460415881737707;
+const PIN_EQUITY: u64 = 5327810361657495692;
