@@ -25,13 +25,11 @@ const PROFILE: &str = if cfg!(debug_assertions) {
     "release"
 };
 
-use fleet_dash::blotter::BlotterFeed;
 use fleet_dash::workshop::Workshop;
 use paint_kit::{Painter, Surface};
 use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
-use widget_kit::render::WidgetRenderer;
-use widget_kit::table::{Table, TableModel, VecModel};
+use widget_kit::table::{Table, VecModel};
 
 fn symbols(n: usize) -> Vec<String> {
     (0..n).map(|i| format!("I{i:03}")).collect()
