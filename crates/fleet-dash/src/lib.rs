@@ -11,6 +11,7 @@ pub mod blotter;
 pub mod cache;
 pub mod feeds;
 pub mod panels;
+pub mod replay;
 
 use fresco_charts::{BarChart, ChartFx, Sparkline};
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
