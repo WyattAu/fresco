@@ -31,6 +31,9 @@ pub struct ReplayFrame {
     pub realized: f64,
     /// The trade log: (entry close, exit close) per round trip.
     pub trades: Vec<(f64, f64)>,
+    /// Trade bar indices: (entry bar, exit bar) per round trip,
+    /// aligned with `trades`.
+    pub trade_bars: Vec<(usize, usize)>,
 }
 
 impl ReplayFrame {
@@ -64,8 +67,10 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
     let mut cash = START_CASH;
     let mut position = 0_i64;
     let mut entry = 0.0_f64;
+    let mut entry_bar = 0_usize;
     let mut realized = 0.0_f64;
     let mut trades = Vec::new();
+    let mut trade_bars = Vec::new();
     let mut last_close = 0.0_f64;
     for (i, bar) in tape.bars.iter().take(n).enumerate() {
         closes.push(bar.c);
@@ -75,6 +80,7 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
             if position == 0 && bar.c > avg {
                 position = 1;
                 entry = bar.c;
+                entry_bar = i;
             } else if position == 1 && bar.c < avg {
                 // Credit the realized PnL into cash: the equity curve
                 // is cash plus the marked position, so closed results
@@ -84,6 +90,7 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
                 cash += bar.c - entry;
                 realized += bar.c - entry;
                 trades.push((entry, bar.c));
+                trade_bars.push((entry_bar, i));
                 position = 0;
             }
         }
@@ -100,5 +107,6 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
         last_close,
         realized,
         trades,
+        trade_bars,
     }
 }

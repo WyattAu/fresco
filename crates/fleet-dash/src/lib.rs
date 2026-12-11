@@ -9,6 +9,7 @@
 
 pub mod blotter;
 pub mod cache;
+pub mod compare;
 pub mod feeds;
 pub mod panels;
 pub mod replay;
