@@ -41,6 +41,25 @@ impl VecModel {
     }
 }
 
+impl VecModel {
+    /// Set one cell. Returns false when nothing changed (same text,
+    /// or the position is outside the model) - callers skip the
+    /// repaint on false.
+    pub fn set_cell(&mut self, row: usize, col: usize, text: &str) -> bool {
+        let Some(cell_row) = self.rows.get_mut(row) else {
+            return false;
+        };
+        let Some(cell) = cell_row.get_mut(col) else {
+            return false;
+        };
+        if cell == text {
+            return false;
+        }
+        *cell = text.to_string();
+        true
+    }
+}
+
 impl TableModel for VecModel {
     fn rows(&self) -> usize {
         self.rows.len()
@@ -61,6 +80,15 @@ impl TableModel for VecModel {
             .map(String::as_str)
             .unwrap_or("")
     }
+}
+
+/// A cell position: row and column indices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CellId {
+    /// Row index.
+    pub row: usize,
+    /// Column index.
+    pub col: usize,
 }
 
 /// Virtualized table geometry + rendering.
@@ -179,6 +207,60 @@ impl Table {
             y += self.row_h;
         }
         renderer.pop_clip();
+    }
+
+    /// Repaint ONE cell in place (D-02): zebra background + text,
+    /// exactly as the full render paints it. No-op when the row is
+    /// outside the viewport or the position is invalid.
+    pub fn render_cell(
+        &self,
+        model: &dyn TableModel,
+        renderer: &mut dyn WidgetRenderer,
+        rect: Rect2D,
+        scroll: usize,
+        cell: CellId,
+        colors: &WidgetColors,
+    ) {
+        let (row, col) = (cell.row, cell.col);
+        let cols = model.cols();
+        if cols == 0 || col >= cols || rect.width <= 0.0 || rect.height <= 0.0 {
+            return;
+        }
+        let total_rows = model.rows();
+        if row >= total_rows || row < scroll {
+            return;
+        }
+        let visible = self.visible_rows(rect);
+        if row >= scroll + visible {
+            return;
+        }
+        let col_w = rect.width / cols as f64;
+        let rel = row - scroll;
+        let y = rect.y + self.header_h + self.row_h * rel as f64;
+        let x = rect.x + col_w * col as f64;
+        let cell_rect = Rect2D {
+            x,
+            y,
+            width: col_w,
+            height: self.row_h,
+        };
+        // Cover the cell background first (label_text draws glyphs
+        // over whatever is on the surface - without the cover, the
+        // old glyphs bleed through). Zebra by absolute row (the
+        // full-render contract).
+        let bg = if row % 2 == 1 { ZEBRA } else { colors.surface };
+        renderer.label_box(cell_rect, bg);
+        renderer.label_text(
+            Rect2D {
+                x: x + 4.0,
+                y,
+                width: col_w - 8.0,
+                height: self.row_h,
+            },
+            model.cell(row, col),
+            self.px_size,
+            colors.text,
+        );
     }
 
     /// Convenience: the viewport size that fits `rows` rows.

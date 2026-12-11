@@ -1,7 +1,7 @@
-# QUANT-SCALE ROADMAP — the no-time-gate work catalog
+# QUANT-SCALE ROADMAP - the no-time-gate work catalog
 
 Every piece of work fresco can absorb **right now**, end to end, in
-agent sessions — no device dependencies, no upstream-release waits,
+agent sessions - no device dependencies, no upstream-release waits,
 no mid-stream owner decisions, no external data required. The goal
 line: a **massive quant workshop at scale**, built on the
 determinism identity.
@@ -16,7 +16,7 @@ An item qualifies when every input is local:
 1. **No device.** Nothing that needs the A53, the Pixel, or any
    phone to be attached, unlocked, or free.
 2. **No upstream.** Nothing blocked by a third-party release
-   (wgpu 31 waits for vello — documented, not here).
+   (wgpu 31 waits for vello - documented, not here).
 3. **No mid-stream owner decision.** Decision points are
    front-loaded below with standing defaults; the owner can
    override any of them retroactively and the work re-routes.
@@ -52,7 +52,7 @@ An item qualifies when every input is local:
 Dependency-ordered. Size: S (one session), M (2-3), L (multi).
 Oracle: the proof that ships with it. "Dep" lists hard prerequisites.
 
-### Phase 0 — Foundations (nothing depends on devices)
+### Phase 0 - Foundations (nothing depends on devices)
 
 **F-01 · Synthetic tape generator** · S
 Seeded, documented market-data generators: geometric walks, regime
@@ -89,7 +89,7 @@ fresco-charts recorders on the scene path: line, area, bar.
 Oracle: CPU chart raster vs scene recording, block-mean.
 Deterministic data in, pinned pixels out.
 
-### Phase 1 — Quant chart kit (the workshop's visual vocabulary)
+### Phase 1 - Quant chart kit (the workshop's visual vocabulary)
 
 **Q-01 · Candlestick chart** · M · Dep: F-01, F-06
 OHLC bars + wicks + volume subchart, crosshair with coordinate
@@ -110,14 +110,14 @@ in, pinned pixels out.
 
 **Q-05 · Trade markers on candles** · S · Dep: Q-01, F-03
 Entries/exits as annotated markers driven by the replay cursor.
-Oracle: replay(N) renders markers for trades before N — frame-exact.
+Oracle: replay(N) renders markers for trades before N - frame-exact.
 
 **Q-06 · Chart interaction contract** · M · Dep: Q-01..Q-05
 Zoom/pan state as pure data (deterministic under replay);
 crosshair/selection events corpus-pinned. Oracle: same interactions,
 same state, same pixels.
 
-### Phase 2 — Data widgets (the workshop's working surface)
+### Phase 2 - Data widgets (the workshop's working surface)
 
 **D-01 · Virtualized table** · L · Dep: none
 Windowed paint over 100k+ rows: stable sort, filter, scroll
@@ -140,10 +140,10 @@ The chrome of a multi-panel app. Oracle: corpus pins per widget.
 
 **D-05 · Panel framework** · L · Dep: D-04, F-05
 Dockable panels, splitters, saved layouts (deterministic
-serialization — the workspace layout is a corpus artifact).
+serialization - the workspace layout is a corpus artifact).
 Oracle: layout save/load round-trip byte-exact.
 
-### Phase 3 — Real-time architecture
+### Phase 3 - Real-time architecture
 
 **R-01 · Feed framework generalization** · M · Dep: none
 The fleet-dash feed pattern (session 4) as a library feature: any
@@ -157,16 +157,16 @@ its data age deterministically). Oracle: stale feed renders the
 staleness marker, never stale data.
 
 **R-03 · Recorded-feed playback** · S · Dep: R-01, F-03
-A recorded feed replays through the same pipeline as a live one —
+A recorded feed replays through the same pipeline as a live one -
 the determinism identity for live data. Oracle: live and replayed
 sequences render identically.
 
-### Phase 4 — The workshop app shell
+### Phase 4 - The workshop app shell
 
 **A-01 · Multi-panel workspace shell** · L · Dep: D-05, Q-01..Q-05,
 D-01
 The QuestHive-equivalent in fresco: market list, chart panels,
-blotter, order ticket, strategy monitor — dockable, savable.
+blotter, order ticket, strategy monitor - dockable, savable.
 Oracle: the default workshop layout is a corpus pin.
 
 **A-02 · Multi-window** · M · Dep: A-01
@@ -175,20 +175,20 @@ item pulled forward where window-kit already supports it).
 Oracle: per-window corpus pins.
 
 **A-03 · Command palette** · S · Dep: A-01
-Keyboard-driven commands (fuzzy list over registered actions) —
+Keyboard-driven commands (fuzzy list over registered actions) -
 the operator surface, and the agent surface later.
 Oracle: query in, ranked list out, deterministic.
 
 **A-04 · Strategy monitor panel** · M · Dep: Q-02, D-01, R-02
-Per-strategy equity, positions, fills, status — the quant
+Per-strategy equity, positions, fills, status - the quant
 operator's home screen. Oracle: synthetic strategy feeds in,
 pinned panel out.
 
-### Phase 5 — Backtest visualization and replay
+### Phase 5 - Backtest visualization and replay
 
 **B-01 · Backtest replay UI** · L · Dep: F-03, Q-05, A-01
 Scrub a backtest frame-by-frame: the tape state, the strategy's
-positions/fills/equity at N — all pure functions of N. Oracle:
+positions/fills/equity at N - all pure functions of N. Oracle:
 replay(N) pixel-pinned; scrubbing is deterministic.
 
 **B-02 · Strategy comparison views** · M · Dep: B-01, Q-02, Q-04
@@ -200,7 +200,7 @@ comparison out.
 Traces of a replay populate the blotter with replay-cursor
 filtering. Oracle: replay(N) blotter == prefix(N) of the trade log.
 
-### Phase 6 — Scale lab
+### Phase 6 - Scale lab
 
 **S-01 · The 100-instrument bench** · M · Dep: A-01, R-02, F-04
 100+ synthetic instruments streaming into a 12-panel workspace at
@@ -218,11 +218,11 @@ pattern), wired as CI gates.
 **S-04 · Startup budget** · S · Dep: A-01
 Cold start to first present, pinned and gated.
 
-### Phase 7 — Agent-native operations
+### Phase 7 - Agent-native operations
 
 **M-01 · Workshop MCP tools** · M · Dep: A-01
 Screenshot oracles, panel queries, interaction drivers, corpus
-verification — the workshop drivable and verifiable by agents
+verification - the workshop drivable and verifiable by agents
 (fresco-mcp v2 scope, quant-first).
 
 **M-02 · Deterministic scenario tests** · M · Dep: M-01, B-01
@@ -231,7 +231,7 @@ agent-runnable corpus artifacts.
 
 **M-03 · Live ops console** · S · Dep: R-02, M-01
 The operator view the fleet-dash pattern implies: workshop health,
-feed ages, frame budgets — rendered in fresco, consumed by agents.
+feed ages, frame budgets - rendered in fresco, consumed by agents.
 
 ---
 
@@ -245,12 +245,12 @@ feed ages, frame budgets — rendered in fresco, consumed by agents.
 ## Sequencing rule
 
 Within a phase, items are independent (any order). Across phases,
-respect `Dep`. The default session order — highest leverage first:
+respect `Dep`. The default session order - highest leverage first:
 
 F-01 → F-02 → F-03 → F-06 → Q-01 → D-01 → F-04 → F-05 → Q-02..Q-06
 → Phase 2 remainder → R-01..R-03 → A-01 → Phase 5 → Phase 6 →
 Phase 7.
 
 Every item ships with its oracle, its fleet-dash/quant dogfood
-wire-up, and a ledger record — the SOP from ROADMAP.md applies to
+wire-up, and a ledger record - the SOP from ROADMAP.md applies to
 every line above.

@@ -7,7 +7,7 @@
 //! - **Versioned format.** `# fresco-tape v1` headers only; unknown
 //!   versions are loud errors, never silent reinterpretation.
 //! - **Replay is pure.** State at bar N is a pure function of the
-//!   tape prefix — scrubbing a backtest is deterministic by
+//!   tape prefix - scrubbing a backtest is deterministic by
 //!   construction.
 //!
 //! std-only, zero dependencies (the L0 rule): the PRNG is a
