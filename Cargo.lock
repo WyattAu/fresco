@@ -1116,6 +1116,7 @@ dependencies = [
  "fresco-charts",
  "fresco-paint-gpu-kit",
  "fresco-paint-kit",
+ "fresco-tape-kit",
  "fresco-widget-kit",
  "fresco-window-kit",
  "vello",

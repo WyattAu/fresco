@@ -7,6 +7,7 @@
 //! Every panel render is deterministic: same rows in, same pixels
 //! out - the corpus test pins the composed frame.
 
+pub mod blotter;
 pub mod cache;
 pub mod feeds;
 pub mod panels;
