@@ -61,12 +61,23 @@ pub struct Workshop {
 
 impl Default for Workshop {
     fn default() -> Self {
-        let symbols: Vec<String> = ["BTC", "ETH", "SOL", "DOGE"]
-            .iter()
-            .map(|s| (*s).to_string())
-            .collect();
+        Self::with_instruments(
+            ["BTC", "ETH", "SOL", "DOGE"]
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            2026,
+        )
+    }
+}
+
+impl Workshop {
+    /// A workshop over a custom instrument list (the scale lab drives
+    /// this with 120 symbols).
+    #[must_use]
+    pub fn with_instruments(symbols: Vec<String>, seed: u64) -> Self {
         Self {
-            feed: BlotterFeed::new(symbols, 2026, 24_000.0, 0.008),
+            feed: BlotterFeed::new(symbols, seed, 24_000.0, 0.008),
             tape: tape_kit::generate(&tape_kit::TapeSpec {
                 instrument: "WS".to_string(),
                 seed: 12,
