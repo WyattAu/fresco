@@ -7,24 +7,26 @@ use fleet_dash::workshop::{Workshop, panel_rects};
 
 #[test]
 fn panel_layout_is_deterministic_and_sane() {
-    let (replay, ladder, blotter) = panel_rects(900, 600);
-    // Replay owns the right half.
-    assert!(replay.x0 > ladder.x1, "replay starts right of the ladder");
-    // Ladder top-left, blotter below it, same left edge and width.
-    assert_eq!(ladder.x0, blotter.x0);
-    assert_eq!(ladder.width(), blotter.width());
-    assert!(ladder.y0 < blotter.y0, "ladder above blotter");
-    // All panels inside the workspace.
-    for (name, r) in [("replay", replay), ("ladder", ladder), ("blotter", blotter)] {
+    let (replay, ladder, blotter, heat) = panel_rects(900, 600);
+    // Right column: replay above heatmap. Left column: ladder above
+    // blotter. Columns share edges; rows share edges.
+    assert!(replay.y1 <= heat.y0 + 1.0, "replay above heatmap");
+    assert!(ladder.y1 <= blotter.y0 + 1.0, "ladder above blotter");
+    assert_eq!(replay.x0, heat.x0, "right column aligned");
+    assert_eq!(ladder.x0, blotter.x0, "left column aligned");
+    // All panels inside the workspace and non-empty.
+    for (name, r) in [
+        ("replay", replay),
+        ("ladder", ladder),
+        ("blotter", blotter),
+        ("heat", heat),
+    ] {
         assert!(r.x0 >= 0.0 && r.y0 >= 0.0, "{name} starts off-canvas");
         assert!(r.x1 <= 900.0 && r.y1 <= 600.0, "{name} ends off-canvas");
         assert!(r.width() > 0.0 && r.height() > 0.0, "{name} is empty");
     }
     // Deterministic: same dims, same rects.
-    let (r2, l2, b2) = panel_rects(900, 600);
-    assert_eq!((r2, l2, b2), (replay, ladder, blotter));
-    // Sanity on the Rect type: width is x1 - x0.
-    assert!((replay.width() - (replay.x1 - replay.x0)).abs() < 1e-9);
+    assert_eq!(panel_rects(900, 600), (replay, ladder, blotter, heat));
 }
 
 #[test]

@@ -7,44 +7,57 @@
 
 use crate::blotter::BlotterFeed;
 use crate::cache::fnv64;
+use crate::compare::{StrategySample, correlation_matrix};
 use crate::replay::replay;
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
+use tape_kit::Rng;
 use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
 
 /// The panel rects for a workspace of `w` x `h`: (replay, ladder,
-/// blotter). Replay owns the right half; the ladder sits top-left
-/// and the blotter fills the rest of the left column.
+/// blotter, heatmap). The right column splits into the replay
+/// (top) and the strategy-correlation heatmap (bottom); the left
+/// column into the ladder (top) and the blotter (bottom).
 #[must_use]
-pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect) {
+pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect) {
     let wf = f64::from(w);
     let hf = f64::from(h);
     let pad = 4.0;
     let gap = 4.0;
-    let left_w = (wf - pad * 2.0 - gap) * 0.45;
-    let right_w = (wf - pad * 2.0 - gap) - left_w;
-    let split_y = (hf - pad * 2.0 - gap) * 0.5;
+    let col_w = (wf - pad * 2.0 - gap) * 0.5;
+    let row_h = (hf - pad * 2.0 - gap) * 0.5;
+    let lx = pad;
+    let rx = pad + col_w + gap;
+    let ty = pad;
+    let by = pad + row_h + gap;
     (
-        // Replay: the right half.
+        // Replay: top-right.
         Rect {
-            x0: pad + left_w + gap,
-            y0: pad,
-            x1: pad + left_w + gap + right_w,
-            y1: hf - pad,
+            x0: rx,
+            y0: ty,
+            x1: rx + col_w,
+            y1: ty + row_h,
         },
         // Ladder: top-left.
         Rect {
-            x0: pad,
-            y0: pad,
-            x1: pad + left_w,
-            y1: pad + split_y,
+            x0: lx,
+            y0: ty,
+            x1: lx + col_w,
+            y1: ty + row_h,
         },
         // Blotter: bottom-left.
         Rect {
-            x0: pad,
-            y0: pad + split_y + gap,
-            x1: pad + left_w,
-            y1: hf - pad,
+            x0: lx,
+            y0: by,
+            x1: lx + col_w,
+            y1: by + row_h,
+        },
+        // Heatmap: bottom-right.
+        Rect {
+            x0: rx,
+            y0: by,
+            x1: rx + col_w,
+            y1: by + row_h,
         },
     )
 }
@@ -53,6 +66,8 @@ pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect) {
 pub struct Workshop {
     feed: BlotterFeed,
     tape: tape_kit::Tape,
+    /// B-02: the comparison strategy set (correlation heatmap panel).
+    strategies: Vec<StrategySample>,
     cursor: usize,
     last_sig: u64,
     last_dims: (u32, u32),
@@ -76,6 +91,22 @@ impl Workshop {
     /// this with 120 symbols).
     #[must_use]
     pub fn with_instruments(symbols: Vec<String>, seed: u64) -> Self {
+        // The comparison set: four seeded equity walks (B-02), all
+        // deterministic from the workshop seed.
+        let mut wrng = Rng::new(seed.wrapping_add(0x51));
+        let strategies = ["alpha", "beta", "gamma", "delta"]
+            .iter()
+            .map(|name| {
+                let mut eq = 10_000.0;
+                let curve: Vec<f64> = (0..120)
+                    .map(|_| {
+                        eq *= 1.0 + wrng.normal() * 0.015;
+                        eq
+                    })
+                    .collect();
+                StrategySample::new(name, curve)
+            })
+            .collect();
         Self {
             feed: BlotterFeed::new(symbols, seed, 24_000.0, 0.008),
             tape: tape_kit::generate(&tape_kit::TapeSpec {
@@ -90,6 +121,7 @@ impl Workshop {
                 gap_p: 0.01,
                 base_volume: 500.0,
             }),
+            strategies,
             cursor: 0,
             last_sig: 0,
             last_dims: (0, 0),
@@ -129,7 +161,7 @@ impl Workshop {
         if sig == self.last_sig && self.last_dims == (w, h) && self.last_frame.is_some() {
             return None;
         }
-        let (replay_r, ladder_r, blotter_r) = panel_rects(w, h);
+        let (replay_r, ladder_r, blotter_r, heat_r) = panel_rects(w, h);
         let mut surface = Surface::new(w as usize, h as usize).unwrap_or_default();
         let mut painter = Painter::default();
         painter.fill_rect(
@@ -178,6 +210,23 @@ impl Workshop {
             },
             0,
             &widget_kit::WidgetColors::default(),
+        );
+        // Strategy-correlation heatmap (B-02): static content, but it
+        // composes with the frame so the panel is never stale.
+        let matrix = correlation_matrix(&self.strategies);
+        let heat = fresco_charts::Heatmap::new(matrix);
+        let mut fx = ChartFx::new(&mut surface, &mut painter, 0.0);
+        heat.draw_diverging(
+            &mut fx,
+            Rect {
+                x0: heat_r.x0,
+                y0: heat_r.y0,
+                x1: heat_r.x1,
+                y1: heat_r.y1,
+            },
+            [60, 110, 220, 255],
+            [34, 38, 46, 255],
+            [220, 90, 70, 255],
         );
         self.last_sig = sig;
         self.last_dims = (w, h);
