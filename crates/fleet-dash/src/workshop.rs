@@ -317,6 +317,7 @@ impl Workshop {
         sig_bytes.extend_from_slice(self.ticket.price().as_bytes());
         sig_bytes.push(0);
         sig_bytes.push(u8::from(self.ticket.is_sell()));
+        sig_bytes.push(self.ticket.error_code());
         sig_bytes.extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
         sig_bytes.extend_from_slice(&w.to_le_bytes());
         sig_bytes.extend_from_slice(&h.to_le_bytes());

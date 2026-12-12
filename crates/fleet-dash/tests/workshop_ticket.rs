@@ -54,8 +54,9 @@ fn valid_submit_appends_to_the_order_log() {
         "a valid submit returns true"
     );
     assert_eq!(ws.orders().len(), 1, "the order lands in the log");
-    assert_eq!(ws.orders()[0].qty, 10);
-    assert_eq!(ws.orders()[0].side, Side::Buy);
+    let first = ws.orders().first();
+    assert_eq!(first.map(|o| o.qty), Some(10));
+    assert_eq!(first.map(|o| o.side), Some(Side::Buy));
     // The ticket resets after submit.
     assert!(ws.orders().is_empty() || ws.orders().len() == 1);
     // An identical second order appends (the log grows).
@@ -82,23 +83,52 @@ fn invalid_submit_is_rejected_and_logged_nowhere() {
 
 #[test]
 fn workshop_render_determinism_with_the_ticket() {
-    let mut a = Workshop::default();
-    let mut b = Workshop::default();
-    a.handle_ticket_key(TicketKey::Char('1'));
-    a.handle_ticket_key(TicketKey::Char('0'));
-    a.handle_ticket_key(TicketKey::Submit);
-    b.handle_ticket_key(TicketKey::Char('1'));
-    b.handle_ticket_key(TicketKey::Char('0'));
-    b.handle_ticket_key(TicketKey::Submit);
-    let f1 = a.render(640, 400).map(|r| r.to_vec());
-    let f2 = b.render(640, 400).map(|r| r.to_vec());
-    assert!(f1.is_some() && f2.is_some());
-    assert_eq!(f1.unwrap(), f2.unwrap(), "same inputs, same pixels");
-    // Different order states diverge.
-    b.handle_ticket_key(TicketKey::Char('9'));
-    b.handle_ticket_key(TicketKey::Submit);
-    let f3 = b.render(640, 400).map(|r| r.to_vec());
-    let f4 = b.render(640, 400).map(|r| r.to_vec());
-    assert!(f3.is_some() && f4.is_some());
-    assert_eq!(f3, f4, "the post-trade render must be deterministic");
+    let mut ws = Workshop::default();
+    let (w, h) = (640_u32, 400_u32);
+    // Frame 1: renders.
+    let f1 = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f1.is_some(), "the first frame must render");
+
+    // Ticket edit: qty typed. The sig changes -> re-render.
+    ws.handle_ticket_key(TicketKey::Char('1'));
+    ws.handle_ticket_key(TicketKey::Char('0'));
+    let f2 = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f2.is_some(), "a ticket edit must re-render");
+
+    // Identical repeat: skipped (the compositor holds the frame).
+    assert!(ws.render(w, h).is_none(), "an unchanged frame must skip");
+
+    // Complete a valid order: price typed, submit logged -> re-render.
+    ws.handle_ticket_key(TicketKey::NextField);
+    for c in "500".chars() {
+        ws.handle_ticket_key(TicketKey::Char(c));
+    }
+    ws.handle_ticket_key(TicketKey::Submit);
+    assert_eq!(ws.orders().len(), 1, "the order lands in the log");
+    let f3 = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f3.is_some(), "a submit must re-render");
+    assert_eq!(
+        f3.as_deref(),
+        f2.as_deref(),
+        "the submit must not change the pixels"
+    );
+
+    // Cursor scrub: 50 -> 100 -> 50, byte-equal at 50 (the scrub
+    // determinism contract).
+    ws.set_cursor(50);
+    let f_at50_a = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f_at50_a.is_some());
+    ws.set_cursor(100);
+    let f_at100 = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f_at100.is_some());
+    ws.set_cursor(50);
+    let f_at50_b = ws.render(w, h).map(|r| r.to_vec());
+    assert!(f_at50_b.is_some());
+    // The cursor line must return to the same pixels.
+    assert_eq!(
+        f_at50_a.as_deref(),
+        f_at50_b.as_deref(),
+        "scrub determinism"
+    );
+    let _ = (f1, f2, f3);
 }

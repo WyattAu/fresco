@@ -213,6 +213,18 @@ impl OrderTicket {
         self.submit_error
     }
 
+    /// A compact code for the pending error (0 none, 1 empty sym,
+    /// 2 bad qty, 3 bad price) - for signature hashing.
+    #[must_use]
+    pub const fn error_code(&self) -> u8 {
+        match self.submit_error {
+            None => 0,
+            Some(TicketError::EmptySym) => 1,
+            Some(TicketError::BadQty) => 2,
+            Some(TicketError::BadPrice) => 3,
+        }
+    }
+
     /// Draw into `rect` through the dyn renderer: title, three
     /// labeled field rows, the Buy/Sell buttons, the Submit button,
     /// and the error line when a submit was attempted while invalid.
