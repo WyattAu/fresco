@@ -79,3 +79,52 @@ fn workshop_double_render_is_deterministic() {
     // Non-trivial content: the frame is not empty.
     assert!(bytes_a.len() == 640 * 400 * 4);
 }
+
+#[test]
+fn strategies_stream_with_ticks_and_recompute_deterministically() {
+    let mut ws = Workshop::with_instruments(vec!["BTC".to_string(), "ETH".to_string()], 5);
+    // The comparison set starts at one session (the seed value) and
+    // grows one session per tick.
+    let s0 = ws.strategy_sessions();
+    ws.tick();
+    ws.tick();
+    ws.tick();
+    assert_eq!(
+        ws.strategy_sessions(),
+        s0 + 3,
+        "strategies must gain a session per tick"
+    );
+
+    // The recomputed correlation is deterministic: same tick count,
+    // same matrix (two recomputations agree).
+    let m1 = ws.correlation();
+    let m2 = ws.correlation();
+    assert_eq!(m1, m2, "correlation must recompute deterministically");
+
+    // A differently-seeded workshop at the same tick count differs
+    // (the streams are not degenerate constants).
+    let mut other = Workshop::with_instruments(vec!["BTC".to_string(), "ETH".to_string()], 6);
+    other.tick();
+    other.tick();
+    other.tick();
+    assert_ne!(ws.correlation(), other.correlation(), "seeds must diverge");
+}
+
+#[test]
+fn workshop_titles_and_skip_hold_after_streaming() {
+    use fleet_dash::cache::fnv64;
+    let mut ws = Workshop::with_instruments(vec!["BTC".to_string(), "ETH".to_string()], 5);
+    let (w, h) = (640_u32, 400_u32);
+    // First frame renders.
+    assert!(ws.render(w, h).is_some());
+    // Identical frame: skipped (the signature covers tick + cursor +
+    // dims; streaming strategies change per tick, so the next render
+    // after a tick re-renders).
+    assert!(ws.render(w, h).is_none());
+    ws.tick();
+    let out = ws.render(w, h);
+    assert!(out.is_some(), "a tick must re-render (strategies advanced)");
+    let len = out.map(|b| b.len()).unwrap_or(0);
+    assert_eq!(len, (w * h * 4) as usize);
+    let _ = fnv64(&len.to_le_bytes());
+}
