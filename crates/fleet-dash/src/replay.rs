@@ -110,3 +110,113 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
         trade_bars,
     }
 }
+
+/// Q-05: draw the close-price polyline with trade markers and the
+/// replay cursor. Entries render as green up-triangles at the entry
+/// bar, exits as red down-triangles at the exit bar, and the cursor
+/// as a vertical line - all deterministic geometry (same inputs,
+/// same pixels).
+///
+/// `trade_bars` are the (entry, exit) bar indices from a
+/// [`ReplayFrame`] (`trade_bars` field); `cursor` clamps to the bar
+/// count.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_price_with_trades(
+    fx: &mut fresco_charts::ChartFx,
+    rect: paint_kit::Rect,
+    closes: &[f64],
+    trade_bars: &[(usize, usize)],
+    cursor: usize,
+) {
+    let n = closes.len();
+    if n < 2 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for c in closes {
+        lo = lo.min(*c);
+        hi = hi.max(*c);
+    }
+    let span = (hi - lo).abs().max(f64::EPSILON) * 1.08;
+    let mid = (hi + lo) * 0.5;
+    let y_lo = mid - span * 0.5;
+    let step = rect.width() / (n - 1) as f64;
+    let x_of = |i: usize| rect.x0 + step * i as f64;
+    let y_of = |v: f64| rect.y1 - ((v - y_lo) / span) * rect.height();
+
+    // The close-price polyline.
+    let mut line = paint_kit::Path::new();
+    for (i, c) in closes.iter().enumerate() {
+        let p = paint_kit::Vec2::new(x_of(i), y_of(*c));
+        if i == 0 {
+            line.move_to(p);
+        } else {
+            line.line_to(p);
+        }
+    }
+    fx.painter.fill_path(
+        fx.surface,
+        &line,
+        paint_kit::Affine::IDENTITY,
+        paint_kit::FillRule::NonZero,
+        &Paint::from(Solid::new([140, 170, 220, 255])),
+    );
+    // Trade markers: entry = green up-triangle, exit = red
+    // down-triangle, both centered at the bar's close.
+    let marker =
+        |fx: &mut fresco_charts::ChartFx, cx: f64, cy: f64, s: f64, color: [u8; 4], up: bool| {
+            let mut tri = paint_kit::Path::new();
+            let (a, b, c) = if up {
+                (
+                    paint_kit::Vec2::new(cx, cy - s * 0.5),
+                    paint_kit::Vec2::new(cx - s * 0.5, cy + s * 0.5),
+                    paint_kit::Vec2::new(cx + s * 0.5, cy + s * 0.5),
+                )
+            } else {
+                (
+                    paint_kit::Vec2::new(cx, cy + s * 0.5),
+                    paint_kit::Vec2::new(cx - s * 0.5, cy - s * 0.5),
+                    paint_kit::Vec2::new(cx + s * 0.5, cy - s * 0.5),
+                )
+            };
+            tri.move_to(a);
+            tri.line_to(b);
+            tri.line_to(c);
+            tri.close();
+            fx.painter.fill_path(
+                fx.surface,
+                &tri,
+                paint_kit::Affine::IDENTITY,
+                paint_kit::FillRule::NonZero,
+                &Paint::from(Solid::new(color)),
+            );
+        };
+    let s = rect.height() * 0.06;
+    for (entry, exit) in trade_bars {
+        if let (Some(c_entry), Some(c_exit)) = (closes.get(*entry), closes.get(*exit)) {
+            marker(
+                fx,
+                x_of(*entry),
+                y_of(*c_entry),
+                s,
+                [80, 200, 120, 255],
+                true,
+            );
+            marker(fx, x_of(*exit), y_of(*c_exit), s, [220, 80, 80, 255], false);
+        }
+    }
+
+    // The replay cursor: a vertical line at the scrub position.
+    let cursor_x = rect.x0 + step * cursor.min(n.saturating_sub(1)) as f64;
+    fx.painter.fill_rect(
+        fx.surface,
+        paint_kit::Rect::from_size(
+            paint_kit::Vec2::new(cursor_x, rect.y0),
+            paint_kit::Vec2::new(1.5, rect.height()),
+        ),
+        &Paint::from(Solid::new([220, 200, 90, 255])),
+    );
+}
+
+use paint_kit::{Paint, Solid};
