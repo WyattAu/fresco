@@ -559,6 +559,122 @@ impl Candlestick {
     }
 }
 
+/// OverlayChart: candlesticks with overlaid line series on ONE
+/// shared scale - the strategy-comparison view (B-02 overlay
+/// candles). The candle range and every overlay value normalize onto
+/// the same span, so a curve that trades above every candle high
+/// still lands inside the rect: the comparison is honest, not
+/// per-series normalized. Same inputs, same pixels.
+pub struct OverlayChart {
+    /// (open, high, low, close) per candle.
+    pub candles: Vec<(f64, f64, f64, f64)>,
+    /// Overlay series, drawn over the candles on the shared scale.
+    pub overlays: Vec<Vec<f64>>,
+    /// Overlay colors, cycled per series.
+    pub colors: Vec<[u8; 4]>,
+    /// Up-candle color (close >= open).
+    pub up: [u8; 4],
+    /// Down-candle color.
+    pub down: [u8; 4],
+}
+
+impl OverlayChart {
+    /// Defaults: the Multiline palette, green up, red down.
+    #[must_use]
+    pub fn new(candles: Vec<(f64, f64, f64, f64)>, overlays: Vec<Vec<f64>>) -> Self {
+        OverlayChart {
+            candles,
+            overlays,
+            colors: vec![
+                [90, 150, 220, 255],
+                [230, 120, 90, 255],
+                [90, 200, 130, 255],
+            ],
+            up: [60, 200, 130, 255],
+            down: [220, 80, 80, 255],
+        }
+    }
+
+    /// The shared span across candles and every overlay value.
+    fn span(&self) -> (f64, f64) {
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for &(o, h, l, c) in &self.candles {
+            lo = lo.min(l).min(o).min(c);
+            hi = hi.max(h).max(o).max(c);
+        }
+        for series in &self.overlays {
+            for &v in series {
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+        }
+        if lo > hi { (0.0, 1.0) } else { (lo, hi) }
+    }
+
+    /// Draw into `rect`.
+    pub fn draw(&self, fx: &mut ChartFx, rect: Rect, _t: f64) {
+        if self.candles.is_empty() && self.overlays.iter().all(Vec::is_empty) {
+            return;
+        }
+        let (lo, hi) = self.span();
+        let span = (hi - lo).max(f64::EPSILON);
+        let n = self.candles.len();
+        let slot = rect.width() / n.max(1) as f64;
+        let body_w = slot * 0.6;
+        for (i, &(o, h, l, c)) in self.candles.iter().enumerate() {
+            let x_mid = rect.x0 + (i as f64 + 0.5) * slot;
+            // Wick.
+            let yh = rect.y0 + (1.0 - (h - lo) / span) * rect.height();
+            let yl = rect.y0 + (1.0 - (l - lo) / span) * rect.height();
+            fill_rect(
+                fx,
+                x_mid - 0.5,
+                yh,
+                1.0,
+                (yl - yh).max(1.0),
+                [180, 184, 194, 255],
+            );
+            // Body.
+            let color = if c >= o { self.up } else { self.down };
+            let yo = rect.y0 + (1.0 - (o.max(c) - lo) / span) * rect.height();
+            let yc = rect.y0 + (1.0 - (o.min(c) - lo) / span) * rect.height();
+            fill_rect(
+                fx,
+                x_mid - body_w * 0.5,
+                yo,
+                body_w,
+                (yc - yo).max(1.0),
+                color,
+            );
+        }
+        for (si, series) in self.overlays.iter().enumerate() {
+            if series.len() < 2 {
+                continue;
+            }
+            let color = self
+                .colors
+                .get(si % self.colors.len())
+                .copied()
+                .unwrap_or([200, 200, 200, 255]);
+            let m = series.len();
+            for i in 0..m - 1 {
+                let v0 = series.get(i).copied().unwrap_or(lo);
+                let v1 = series.get(i + 1).copied().unwrap_or(lo);
+                let p0 = Vec2::new(
+                    rect.x0 + (i as f64 / (m - 1) as f64) * rect.width(),
+                    rect.y0 + (1.0 - (v0 - lo) / span) * rect.height(),
+                );
+                let p1 = Vec2::new(
+                    rect.x0 + ((i + 1) as f64 / (m - 1) as f64) * rect.width(),
+                    rect.y0 + (1.0 - (v1 - lo) / span) * rect.height(),
+                );
+                fill_poly(fx, &strip(p0, p1, 1.5), color);
+            }
+        }
+    }
+}
+
 /// Heatmap: value matrix as colored cells (two-stop blue ramp).
 pub struct Heatmap {
     /// Value matrix [row][col].

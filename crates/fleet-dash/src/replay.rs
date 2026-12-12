@@ -48,19 +48,35 @@ impl ReplayFrame {
 /// index `i` (inclusive). `None` before enough history.
 #[must_use]
 pub fn sma(closes: &[f64], i: usize) -> Option<f64> {
-    if i + 1 < SMA_LEN {
+    sma_with(closes, i, SMA_LEN)
+}
+
+/// The simple moving average of the last `len` closes ending at
+/// index `i` (inclusive). `None` before enough history or when
+/// `len` is zero.
+#[must_use]
+pub fn sma_with(closes: &[f64], i: usize, len: usize) -> Option<f64> {
+    if len == 0 || i + 1 < len {
         return None;
     }
-    let start = i + 1 - SMA_LEN;
+    let start = i + 1 - len;
     let slice = closes.get(start..=i)?;
     let sum: f64 = slice.iter().sum();
-    Some(sum / SMA_LEN as f64)
+    Some(sum / len as f64)
 }
 
 /// Replay the first `n` bars of `tape` through the strategy. Pure:
 /// the same tape and `n` produce the same frame, always.
 #[must_use]
 pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
+    replay_with(tape, n, SMA_LEN)
+}
+
+/// Replay the first `n` bars through the SMA strategy with a
+/// custom lookback (the B-02 comparison set drives this). Pure:
+/// the same tape, `n`, and lookback produce the same frame.
+#[must_use]
+pub fn replay_with(tape: &Tape, n: usize, lookback: usize) -> ReplayFrame {
     let n = n.min(tape.bars.len());
     let mut closes = Vec::with_capacity(n);
     let mut equity = Vec::with_capacity(n);
@@ -76,7 +92,7 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
         closes.push(bar.c);
         last_close = bar.c;
         // Trade on the SMA cross at the bar's close.
-        if let Some(avg) = sma(&closes, i) {
+        if let Some(avg) = sma_with(&closes, i, lookback) {
             if position == 0 && bar.c > avg {
                 position = 1;
                 entry = bar.c;
@@ -109,6 +125,32 @@ pub fn replay(tape: &Tape, n: usize) -> ReplayFrame {
         trades,
         trade_bars,
     }
+}
+
+/// One named strategy curve in the B-02 comparison set.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StrategyCurve {
+    /// The strategy name (the overlay legend key, `sma<lookback>`).
+    pub name: String,
+    /// The full strategy frame (equity per bar is the curve).
+    pub frame: ReplayFrame,
+}
+
+/// The lookbacks of the comparison set: fast, canonical, slow.
+pub const LOOKBACKS: [usize; 3] = [10, 20, 50];
+
+/// The B-02 comparison set: the same SMA-crossover strategy at three
+/// deterministic lookbacks, replayed over the same prefix. Pure: the
+/// same tape and `n` produce the same set, always.
+#[must_use]
+pub fn replay_set(tape: &Tape, n: usize) -> Vec<StrategyCurve> {
+    LOOKBACKS
+        .iter()
+        .map(|&lb| StrategyCurve {
+            name: format!("sma{lb}"),
+            frame: replay_with(tape, n, lb),
+        })
+        .collect()
 }
 
 /// Q-05: draw the close-price polyline with trade markers and the

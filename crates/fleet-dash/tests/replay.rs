@@ -139,3 +139,67 @@ fn fold_entry_probe() {
         frame.position != 0 || !frame.trades.is_empty()
     );
 }
+
+// B-02 oracles: the comparison set (synthetic strategy set in,
+// pinned comparison out lives in the charts overlay oracles; here
+// the SET itself is pinned by its properties).
+
+use fleet_dash::replay::{LOOKBACKS, SMA_LEN, replay_set, sma_with};
+
+#[test]
+fn the_comparison_set_is_pure() {
+    let t = tape();
+    let a = replay_set(&t, 200);
+    let b = replay_set(&t, 200);
+    assert_eq!(a, b, "the comparison set must be pure");
+    assert_eq!(a.len(), LOOKBACKS.len(), "one curve per lookback");
+    assert_eq!(a.first().map(|s| s.name.as_str()), Some("sma10"));
+    assert_eq!(a.get(2).map(|s| s.name.as_str()), Some("sma50"));
+}
+
+#[test]
+fn the_comparison_strategies_differ() {
+    let t = tape();
+    let set = replay_set(&t, 200);
+    let eq = |i: usize| set.get(i).map(|s| s.frame.equity.clone());
+    let (Some(a), Some(b), Some(c)) = (eq(0), eq(1), eq(2)) else {
+        assert_eq!(
+            set.len(),
+            LOOKBACKS.len(),
+            "the comparison set must be complete"
+        );
+        return;
+    };
+    assert_ne!(a, b, "sma10 and sma20 must trade differently");
+    assert_ne!(b, c, "sma20 and sma50 must trade differently");
+    assert_ne!(a, c, "sma10 and sma50 must trade differently");
+}
+
+#[test]
+fn curves_are_prefix_monotone() {
+    let t = tape();
+    let early = replay_set(&t, 60);
+    let late = replay_set(&t, 120);
+    for (e, l) in early.iter().zip(late.iter()) {
+        assert_eq!(e.name, l.name, "set order is stable");
+        assert!(
+            l.frame.equity.starts_with(&e.frame.equity),
+            "equity at N must be a prefix of equity at N+k ({} curve)",
+            e.name
+        );
+    }
+}
+
+#[test]
+fn sma_with_matches_the_canonical_sma() {
+    let t = tape();
+    let closes: Vec<f64> = t.bars.iter().map(|b| b.c).collect();
+    for i in 0..closes.len() {
+        assert_eq!(
+            sma(&closes, i),
+            sma_with(&closes, i, SMA_LEN),
+            "sma delegates to sma_with at every index"
+        );
+    }
+    assert_eq!(sma_with(&closes, 50, 0), None, "zero lookback is None");
+}

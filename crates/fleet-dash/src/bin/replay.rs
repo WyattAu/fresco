@@ -7,8 +7,8 @@
 //! Run: cargo run --release --bin replay -p fleet-dash
 
 use fleet_dash::cache::fnv64;
-use fleet_dash::replay::{ReplayFrame, replay};
-use fresco_charts::ChartFx;
+use fleet_dash::replay::{ReplayFrame, replay, replay_set};
+use fresco_charts::{ChartFx, OverlayChart};
 use paint_kit::Rect;
 use std::time::{Duration, Instant};
 use widget_kit::Rect2D;
@@ -90,14 +90,36 @@ impl ReplaySink {
                     x0: 8.0,
                     y0: 8.0,
                     x1: f64::from(W) - 8.0,
-                    y1: f64::from(H) - 90.0,
+                    y1: 118.0,
                 },
                 &closes,
                 &frame.trade_bars,
                 frame.n.saturating_sub(1),
             );
+            // B-02: the comparison view - full tape candles with the
+            // three strategy equity prefixes overlaid on one shared
+            // scale (pure function of the cursor).
+            let set = replay_set(&self.tape, frame.n);
+            let candles: Vec<(f64, f64, f64, f64)> = self
+                .tape
+                .bars
+                .iter()
+                .map(|b| (b.o, b.h, b.l, b.c))
+                .collect();
+            let curves: Vec<Vec<f64>> = set.iter().map(|s| s.frame.equity.clone()).collect();
+            let chart = OverlayChart::new(candles, curves);
+            chart.draw(
+                &mut fx,
+                Rect {
+                    x0: 8.0,
+                    y0: 128.0,
+                    x1: f64::from(W) - 8.0,
+                    y1: 210.0,
+                },
+                0.0,
+            );
         }
-        // State line.
+        // State line + the B-02 comparison line (per-strategy return).
         let n_bars = frame.n;
         let pos = if frame.position == 1 { "LONG" } else { "flat" };
         let ret = frame.total_return() * 100.0;
@@ -107,6 +129,12 @@ impl ReplaySink {
             frame.trades.len(),
             frame.realized
         );
+        let set = replay_set(&self.tape, n_bars);
+        let cmp_parts: Vec<String> = set
+            .iter()
+            .map(|s| format!("{} {:+.1}%", s.name, s.frame.total_return() * 100.0))
+            .collect();
+        let cmp_line = format!("compare {}", cmp_parts.join(" "));
         let mut dl = widget_kit::DrawListPainter {
             surface: &mut surface,
             painter: &mut painter,
@@ -123,6 +151,18 @@ impl ReplaySink {
             &line,
             15.0,
             [200, 204, 214, 255],
+        );
+        WidgetRenderer::label_text(
+            &mut dl,
+            Rect2D {
+                x: 8.0,
+                y: f64::from(H) - 42.0,
+                width: f64::from(W) - 16.0,
+                height: 22.0,
+            },
+            &cmp_line,
+            13.0,
+            [150, 154, 164, 255],
         );
         // Cursor bar at the chart's right edge (the scrub position).
         WidgetRenderer::label_box(

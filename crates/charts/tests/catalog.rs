@@ -1,18 +1,18 @@
-//! Chart catalog tests: all 21 chart types rendered into one catalog
+//! Chart catalog tests: all 22 chart types rendered into one catalog
 //! page, determinism-asserted, FNV-golden-hashed, BMP artifact written
 //! for device review.
 
 use fresco_charts::{
     AreaChart, Backtest, BarChart, Candlestick, ChartFx, ChartGrid, Correlation, Crosshair, Gauge,
-    Heatmap, Histogram, LineChart, Multiline, OrderBook, Pie, Radar, Scatter, Sparkline,
-    StackedBar, Treemap, Volume, Waterfall,
+    Heatmap, Histogram, LineChart, Multiline, OrderBook, OverlayChart, Pie, Radar, Scatter,
+    Sparkline, StackedBar, Treemap, Volume, Waterfall,
 };
 use paint_kit::{Painter, Surface};
 use render_conformance::{SurfaceRef, write_bmp};
 use std::path::Path;
 
 const W: usize = 1600;
-const H: usize = 920;
+const H: usize = 1140;
 
 fn render_charts_catalog(t: f64) -> Surface {
     let mut surface = Surface::new(W, H).unwrap_or_default();
@@ -22,7 +22,7 @@ fn render_charts_catalog(t: f64) -> Surface {
         fx.surface,
         paint_kit::Rect::from_size(
             paint_kit::Vec2::new(0.0, 0.0),
-            paint_kit::Vec2::new(1600.0, 920.0),
+            paint_kit::Vec2::new(1600.0, 1140.0),
         ),
         &paint_kit::Paint::from(paint_kit::Solid::new([16, 17, 22, 255])),
     );
@@ -104,6 +104,32 @@ fn render_charts_catalog(t: f64) -> Surface {
     );
     ChartGrid::new().draw(&mut fx, cell(4, 3), t);
     Crosshair::new((0.6, 0.4)).draw(&mut fx, cell(4, 3), t);
+    // Row 4.
+    OverlayChart::new(
+        vec![
+            (100.0, 104.0, 98.0, 102.0),
+            (102.0, 107.0, 101.0, 106.0),
+            (106.0, 108.0, 99.0, 100.0),
+            (100.0, 103.0, 96.0, 97.0),
+            (97.0, 105.0, 95.0, 104.0),
+        ],
+        vec![
+            vals.iter()
+                .scan(10_000.0, |acc, v| {
+                    *acc += v;
+                    Some(*acc)
+                })
+                .collect(),
+            vals.iter()
+                .rev()
+                .scan(10_000.0, |acc, v| {
+                    *acc -= v;
+                    Some(*acc)
+                })
+                .collect(),
+        ],
+    )
+    .draw(&mut fx, cell(0, 4), t);
     surface
 }
 
@@ -137,12 +163,15 @@ fn chart_catalog_is_deterministic_and_golden() {
     assert_eq!(a1, a2, "determinism alpha");
     assert_eq!(r1, r2, "determinism rgb");
     assert_eq!(full1, full2, "determinism full");
-    // Constants recorded from the first deterministic 21-chart render;
+    // Constants recorded from the first deterministic 22-chart render;
     // update via GATE_FX_REBASELINE=1 --nocapture when the catalog
     // intentionally changes.
-    const A: u64 = 0x9a47_8bbd_bb8b_0125;
-    const R: u64 = 0x5029_2931_5d0c_4ab9;
-    const F: u64 = 0x2b2a_ad39_a563_e3f9;
+    if std::env::var_os("GATE_FX_REBASELINE").is_some() {
+        println!("REBASELINE alpha {a1:#018x} rgb {r1:#018x} full {full1:#018x}");
+    }
+    const A: u64 = 0x0a2c_e5b9_b61c_8425;
+    const R: u64 = 0x72d2_f786_92f8_a0d9;
+    const F: u64 = 0x32e4_514d_0eb8_357b;
     assert_eq!(a1, A, "alpha drifted");
     assert_eq!(r1, R, "rgb drifted");
     assert_eq!(full1, F, "full drifted");
