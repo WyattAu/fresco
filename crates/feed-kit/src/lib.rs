@@ -321,6 +321,46 @@ impl TextFeed for HistoryFeed {
     }
 }
 
+/// A live-feed recorder: wraps any [`TextFeed`], passes polls
+/// through untouched, and records every batch in order (R-03). The
+/// recording replays through [`HistoryFeed`] and composes
+/// identically - the determinism identity for live data.
+pub struct Recorder {
+    inner: Box<dyn TextFeed>,
+    recording: Vec<Row>,
+}
+
+impl Recorder {
+    /// Wrap a live feed.
+    #[must_use]
+    pub fn new(inner: Box<dyn TextFeed>) -> Self {
+        Recorder {
+            inner,
+            recording: Vec::new(),
+        }
+    }
+
+    /// True when the wrapped feed is itself a recording source that
+    /// exhausted; otherwise unknown (pass-through). The recording
+    /// replays via [`HistoryFeed::exhausted`].
+    #[must_use]
+    pub fn recording(&self) -> &[Row] {
+        &self.recording
+    }
+}
+
+impl TextFeed for Recorder {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn poll(&mut self) -> Vec<Row> {
+        let batch = self.inner.poll();
+        self.recording.extend(batch.iter().cloned());
+        batch
+    }
+}
+
 /// The 1 Hz due check: true when `now_secs` has advanced at least
 /// [`POLL_PERIOD_SECS`] past `last_secs` (or nothing was polled
 /// yet). The caller owns the clock; feed-kit never reads one.

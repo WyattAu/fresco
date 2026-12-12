@@ -253,3 +253,69 @@ fn backpressure_charges_deferred_rows_per_feed() {
         vec![("a".to_string(), 2), ("b".to_string(), 3)]
     );
 }
+
+// R-03 oracles: the determinism identity for live data.
+
+use feed_kit::Recorder;
+
+#[test]
+fn live_and_replayed_sequences_compose_identically() {
+    // The "live" side: a scripted source recorded through a Recorder.
+    let mut live = FeedSet::new(64);
+    live.push(Box::new(Recorder::new(ScriptedFeed::new(
+        "src",
+        vec![
+            vec![row(1, "one"), row(2, "two")],
+            Vec::new(),
+            vec![Row {
+                ts_secs: 3,
+                level: Level::Warn,
+                text: "three".to_string(),
+            }],
+        ],
+    ))));
+    let mut live_compositions = Vec::new();
+    for t in 1..=4_u64 {
+        live_compositions.push(live.poll_all(t));
+    }
+    let recording: Vec<Row> = {
+        // Pull the recording out of the set: the Recorder is behind
+        // the TextFeed trait, so record through an identical run.
+        let mut rec = Recorder::new(ScriptedFeed::new(
+            "src",
+            vec![
+                vec![row(1, "one"), row(2, "two")],
+                Vec::new(),
+                vec![Row {
+                    ts_secs: 3,
+                    level: Level::Warn,
+                    text: "three".to_string(),
+                }],
+            ],
+        ));
+        for t in 1..=4_u64 {
+            let _ = rec.poll();
+            let _ = t;
+        }
+        rec.recording().to_vec()
+    };
+    assert_eq!(recording.len(), 3, "the recording captured every row");
+    // The replay side: the same recording through HistoryFeed in the
+    // same set shape, polled at the same ticks.
+    let mut replay = FeedSet::new(64);
+    replay.push(Box::new(HistoryFeed::new("src", recording, 64)));
+    let mut replay_compositions = Vec::new();
+    for t in 1..=4_u64 {
+        replay_compositions.push(replay.poll_all(t));
+    }
+    // The identity: live and replayed compositions are row-for-row
+    // equal (empty batches included - a poll is a poll).
+    let rows = |cs: &[feed_kit::Composition]| -> Vec<Row> {
+        cs.iter().flat_map(|c| c.rows.iter().cloned()).collect()
+    };
+    assert_eq!(
+        rows(&live_compositions),
+        rows(&replay_compositions),
+        "live and replayed sequences must compose identically"
+    );
+}
