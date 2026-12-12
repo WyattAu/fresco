@@ -87,6 +87,14 @@ fn walk(
             w.focused,
         ),
         WidgetKind::TextField { .. } => (A11yRole::Textbox, String::new(), None, w.focused),
+        WidgetKind::StatusBar { segments } => (
+            // The live-region role: assistive tech reads the joined
+            // segments as the app's status.
+            A11yRole::StatusBar,
+            segments.join(", "),
+            None,
+            false,
+        ),
     };
     let states = States {
         focused,

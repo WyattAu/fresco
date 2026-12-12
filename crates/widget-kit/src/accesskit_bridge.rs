@@ -62,6 +62,7 @@ fn walk(tree: &WidgetTree, current: Option<crate::WidgetRef>, built: &mut Vec<(N
         WidgetKind::TabList { .. } => Role::TabList,
         WidgetKind::TreeList { .. } => Role::Tree,
         WidgetKind::Select { .. } => Role::ComboBox,
+        WidgetKind::StatusBar { .. } => Role::Status,
     });
     let mut extra_ids: Vec<NodeId> = Vec::new();
     match &w.kind {
@@ -120,6 +121,11 @@ fn walk(tree: &WidgetTree, current: Option<crate::WidgetRef>, built: &mut Vec<(N
             if let Some(opt) = options.get(*selected) {
                 node.set_label(opt.clone());
             }
+        }
+        WidgetKind::StatusBar { segments } => {
+            // The live-region label: the joined segments are the
+            // app's status, read whole by assistive tech.
+            node.set_label(segments.join(", "));
         }
     }
     let mut child_ids: Vec<NodeId> = tree.children_of(r).iter().map(|c| node_id(*c)).collect();

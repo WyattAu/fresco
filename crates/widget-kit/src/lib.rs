@@ -125,6 +125,12 @@ pub enum WidgetKind {
         /// Active tab index.
         active: usize,
     },
+    /// Status bar: a bottom strip of text segments (the D-04 chrome).
+    /// Static: not focusable, no interaction.
+    StatusBar {
+        /// Segment texts, spread evenly across the bar.
+        segments: Vec<String>,
+    },
     /// Dropdown selector: closed shows the selected option; opening
     /// reveals one row per option. Click opens, click on an option
     /// commits + closes, click on the header closes. Up/Down (focused)
@@ -402,6 +408,13 @@ impl WidgetTree {
                     ..NodeStyle::default()
                 };
             }
+            WidgetKind::StatusBar { .. } => {
+                return NodeStyle {
+                    height: w.fixed_height.or(Some(22.0)),
+                    grow: w.grow,
+                    ..NodeStyle::default()
+                };
+            }
             WidgetKind::TreeList { items, .. } => {
                 let visible = tree_visible_rows(items).len().max(1);
                 let h = f64::from(u16::try_from(visible).unwrap_or(u16::MAX)) * TREE_ROW_H;
@@ -481,6 +494,7 @@ impl WidgetTree {
             Some(WidgetKind::Select {
                 options, selected, ..
             }) => Some(options.get(*selected).cloned().unwrap_or_default()),
+            Some(WidgetKind::StatusBar { segments }) => Some(segments.join("  ")),
             _ => None,
         }
     }

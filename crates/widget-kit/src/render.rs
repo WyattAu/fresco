@@ -59,6 +59,13 @@ pub trait WidgetRenderer {
         let _ = (rect, tabs, active, colors, focused);
     }
 
+    /// Status bar: a bottom strip of evenly spread text segments
+    /// (the D-04 chrome). Deterministic: segments in, pinned pixels
+    /// out.
+    fn status_bar(&mut self, rect: Rect2D, segments: &[String], colors: &WidgetColors) {
+        let _ = (rect, segments, colors);
+    }
+
     /// Dropdown: header with the selected option and a caret marker;
     /// when open, one row per option below with the selected row
     /// highlighted.
@@ -597,6 +604,30 @@ impl WidgetRenderer for DrawListPainter<'_> {
         }
     }
 
+    fn status_bar(&mut self, rect: Rect2D, segments: &[String], colors: &WidgetColors) {
+        // Strip background, then the segments spread evenly across the
+        // bar (the workshop's bar math, promoted to the reusable
+        // widget). CVD-safe: plain text on the button fill.
+        if segments.is_empty() || rect.width <= 0.0 || rect.height <= 0.0 {
+            return;
+        }
+        self.fill(rect, colors.button);
+        let seg_w = rect.width / segments.len() as f64;
+        for (i, seg) in segments.iter().enumerate() {
+            self.label_text(
+                Rect2D {
+                    x: rect.x + seg_w * i as f64 + 4.0,
+                    y: rect.y + (rect.height - 14.0) * 0.5,
+                    width: (seg_w - 8.0).max(0.0),
+                    height: 14.0,
+                },
+                seg,
+                12.0,
+                colors.text,
+            );
+        }
+    }
+
     fn tree_list(
         &mut self,
         rect: Rect2D,
@@ -968,6 +999,9 @@ fn paint_node(
             open,
         } => {
             renderer.select(rect, options, *selected, *open, colors, w.focused);
+        }
+        WidgetKind::StatusBar { segments } => {
+            renderer.status_bar(rect, segments, colors);
         }
         WidgetKind::Row { .. } | WidgetKind::Column { .. } | WidgetKind::Spacer => {}
     }

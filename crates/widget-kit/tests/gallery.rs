@@ -95,11 +95,31 @@ fn gallery_tree() -> WidgetTree {
         selected: 1,
     });
     tree.add_child(root, outline);
+    // D-04 chrome: the tab strip and the status bar render in the
+    // gallery so the pin covers them per palette.
+    let tabs = tree.push(WidgetKind::TabList {
+        tabs: vec![
+            "Markets".to_string(),
+            "Blotter".to_string(),
+            "Strats".to_string(),
+        ],
+        active: 1,
+    });
+    tree.add_child(root, tabs);
+    let status = tree.push(WidgetKind::StatusBar {
+        segments: vec![
+            "cursor 50".to_string(),
+            "ticks 1200".to_string(),
+            "renders 6".to_string(),
+            "skip 17%".to_string(),
+        ],
+    });
+    tree.add_child(root, status);
     // Interaction state: focused button, pressed checkbox, typed text.
     tree.set_focus(Some(button));
     tree.compute(Size2D {
         width: 220.0,
-        height: 130.0,
+        height: 210.0,
     });
     let cb_rect = tree.widget(checkbox).map(|w| w.rect).unwrap_or_default();
     tree.pointer_down(LogicalAt {
@@ -119,7 +139,7 @@ fn gallery_tree() -> WidgetTree {
 
 fn render_case(palette_name: &str) -> Surface {
     let tree = gallery_tree();
-    let mut surface = Surface::new(220, 130).unwrap_or_else(unreachable_surface);
+    let mut surface = Surface::new(220, 210).unwrap_or_else(unreachable_surface);
     let mut painter = Painter::default();
     paint_tree(&tree, &mut surface, &mut painter, &palette(palette_name));
     surface
@@ -175,12 +195,12 @@ fn baselines() -> Vec<(&'static str, u64, u64)> {
 
 // Baseline hashes are filled in by the bootstrap test below; the table
 // goes green after the first local run records them.
-const GOLDEN_DARK_ALPHA: u64 = 0xdd50_b1ad_2cb8_384d;
-const GOLDEN_DARK_RGB: u64 = 0x9cac_1710_5bfe_6597;
-const GOLDEN_LIGHT_ALPHA: u64 = 0xdd50_b1ad_2cb8_384d;
-const GOLDEN_LIGHT_RGB: u64 = 0x5864_4aee_6732_f659;
-const GOLDEN_HC_ALPHA: u64 = 0xdd50_b1ad_2cb8_384d;
-const GOLDEN_HC_RGB: u64 = 0xc6b0_3655_081d_4d9d;
+const GOLDEN_DARK_ALPHA: u64 = 17019830845834897037;
+const GOLDEN_DARK_RGB: u64 = 10068643488743110043;
+const GOLDEN_LIGHT_ALPHA: u64 = 17019830845834897037;
+const GOLDEN_LIGHT_RGB: u64 = 938983349657265605;
+const GOLDEN_HC_ALPHA: u64 = 17019830845834897037;
+const GOLDEN_HC_RGB: u64 = 6956560040057743060;
 
 #[test]
 fn gallery_is_deterministic() {
