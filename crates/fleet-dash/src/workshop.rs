@@ -16,52 +16,65 @@ use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
 use tape_kit::Rng;
 use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
+use widget_kit::form::{OrderTicket, TicketKey, TicketOrder};
 use widget_kit::render::{WidgetColors, WidgetRenderer};
 
 /// The panel rects for a workspace of `w` x `h`: (replay, ladder,
-/// blotter, heatmap). The right column splits into the replay
-/// (top) and the strategy-correlation heatmap (bottom); the left
-/// column into the ladder (top) and the blotter (bottom).
+/// blotter, heatmap, ticket). Three columns: the left column stacks
+/// the ladder and blotter, the middle column stacks the replay and
+/// the correlation heatmap, the right column is the order ticket
+/// (the classic trading-workstation ticket rail).
 #[must_use]
-pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect) {
+pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect) {
     let wf = f64::from(w);
     let hf = f64::from(h);
     let pad = 4.0;
     let gap = 4.0;
-    let col_w = (wf - pad * 2.0 - gap) * 0.5;
+    let usable_w = wf - pad * 2.0 - gap * 2.0;
+    let ticket_w = usable_w * 0.22;
+    let mid_w = (usable_w - ticket_w) * 0.55;
+    let left_w = usable_w - ticket_w - mid_w;
     let row_h = (hf - pad * 2.0 - gap) * 0.5;
     let lx = pad;
-    let rx = pad + col_w + gap;
+    let mx = pad + left_w + gap;
+    let tx = mx + mid_w + gap;
     let ty = pad;
     let by = pad + row_h + gap;
     (
-        // Replay: top-right.
+        // Replay: middle, top.
         Rect {
-            x0: rx,
+            x0: mx,
             y0: ty,
-            x1: rx + col_w,
+            x1: mx + mid_w,
             y1: ty + row_h,
         },
-        // Ladder: top-left.
+        // Ladder: left, top.
         Rect {
             x0: lx,
             y0: ty,
-            x1: lx + col_w,
+            x1: lx + left_w,
             y1: ty + row_h,
         },
-        // Blotter: bottom-left.
+        // Blotter: left, bottom.
         Rect {
             x0: lx,
             y0: by,
-            x1: lx + col_w,
+            x1: lx + left_w,
             y1: by + row_h,
         },
-        // Heatmap: bottom-right.
+        // Heatmap: middle, bottom.
         Rect {
-            x0: rx,
+            x0: mx,
             y0: by,
-            x1: rx + col_w,
+            x1: mx + mid_w,
             y1: by + row_h,
+        },
+        // Ticket: the right rail, full height.
+        Rect {
+            x0: tx,
+            y0: ty,
+            x1: tx + ticket_w,
+            y1: hf - pad,
         },
     )
 }
@@ -153,6 +166,9 @@ impl LiveStrategy {
 pub struct Workshop {
     feed: BlotterFeed,
     tape: tape_kit::Tape,
+    /// D-03: the order ticket + the submitted order log (in-memory).
+    ticket: OrderTicket,
+    orders: Vec<TicketOrder>,
     /// B-02: the streaming comparison strategies (correlation heatmap
     /// panel) - one session per workshop tick.
     strategies: Vec<LiveStrategy>,
@@ -203,6 +219,8 @@ impl Workshop {
                 base_volume: 500.0,
             }),
             strategies,
+            ticket: OrderTicket::new("BTC"),
+            orders: Vec::new(),
             cursor: 0,
             last_sig: 0,
             last_dims: (0, 0),
@@ -218,6 +236,26 @@ impl Workshop {
         for strat in &mut self.strategies {
             strat.advance(0.015);
         }
+    }
+
+    /// Route a ticket key into the order ticket. A valid Submit
+    /// appends the order to the log and resets the ticket.
+    pub fn handle_ticket_key(&mut self, key: TicketKey) -> bool {
+        if key == TicketKey::Submit {
+            if let Ok(order) = self.ticket.validate() {
+                self.orders.push(order);
+                self.ticket = OrderTicket::new("BTC");
+                return true;
+            }
+            return false;
+        }
+        self.ticket.handle(key)
+    }
+
+    /// The submitted order log.
+    #[must_use]
+    pub fn orders(&self) -> &[TicketOrder] {
+        &self.orders
     }
 
     /// Move the replay cursor to `n` (clamped to the tape).
@@ -259,7 +297,11 @@ impl Workshop {
     /// None when the signature is unchanged (paint and present both
     /// skipped; the compositor holds the last frame).
     pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
-        // Signature: cursor + tick counter + session count + dims.
+        // Signature: cursor + tick counter + session count + the
+        // ticket state (fields, side, order log length) + dims. The
+        // ticket is part of the visible surface - a ticket edit that
+        // misses the signature goes stale (the oracle caught exactly
+        // that).
         let mut sig_bytes = Vec::new();
         sig_bytes.extend_from_slice(&self.cursor.to_le_bytes());
         sig_bytes.extend_from_slice(&self.feed.ticks().to_le_bytes());
@@ -268,6 +310,14 @@ impl Workshop {
                 .unwrap_or(0)
                 .to_le_bytes(),
         );
+        sig_bytes.extend_from_slice(self.ticket.sym().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.extend_from_slice(self.ticket.qty().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.extend_from_slice(self.ticket.price().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.push(u8::from(self.ticket.is_sell()));
+        sig_bytes.extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
         sig_bytes.extend_from_slice(&w.to_le_bytes());
         sig_bytes.extend_from_slice(&h.to_le_bytes());
         let sig = fnv64(&sig_bytes);
@@ -277,7 +327,7 @@ impl Workshop {
         // The status bar reserves the bottom 22px; panels sit above it.
         let bar_h = 22.0_f64;
         let panel_h = h.saturating_sub(22);
-        let (replay_r, ladder_r, blotter_r, heat_r) = panel_rects(w, panel_h);
+        let (replay_r, ladder_r, blotter_r, heat_r, ticket_r) = panel_rects(w, panel_h);
         let bar_rect = Rect2D {
             x: 0.0,
             y: f64::from(panel_h),
@@ -379,6 +429,24 @@ impl Workshop {
                 [60, 110, 220, 255],
                 [34, 38, 46, 255],
                 [220, 90, 70, 255],
+            );
+        }
+        // The order ticket (D-03): the right rail, full height.
+        {
+            let mut dl = DrawListPainter {
+                surface: &mut surface,
+                painter: &mut painter,
+                colors: widget_kit::WidgetColors::default(),
+            };
+            self.ticket.draw(
+                &mut dl,
+                Rect2D {
+                    x: ticket_r.x0,
+                    y: ticket_r.y0,
+                    width: ticket_r.width(),
+                    height: ticket_r.height(),
+                },
+                &widget_kit::WidgetColors::default(),
             );
         }
         // The status bar: cursor / ticks / renders / skip ratio.

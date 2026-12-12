@@ -182,6 +182,37 @@ impl OrderTicket {
         self.side
     }
 
+    /// Whether the side is Sell.
+    #[must_use]
+    pub fn is_sell(&self) -> bool {
+        self.side == Side::Sell
+    }
+
+    /// The symbol field.
+    #[must_use]
+    pub fn sym(&self) -> &str {
+        &self.sym
+    }
+
+    /// The quantity field.
+    #[must_use]
+    pub fn qty(&self) -> &str {
+        &self.qty
+    }
+
+    /// The price field.
+    #[must_use]
+    pub fn price(&self) -> &str {
+        &self.price
+    }
+
+    /// The pending validation error (None while the fields are clean
+    /// or the last submit was valid).
+    #[must_use]
+    pub const fn submit_error(&self) -> Option<TicketError> {
+        self.submit_error
+    }
+
     /// Draw into `rect` through the dyn renderer: title, three
     /// labeled field rows, the Buy/Sell buttons, the Submit button,
     /// and the error line when a submit was attempted while invalid.

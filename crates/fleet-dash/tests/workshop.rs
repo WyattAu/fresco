@@ -7,7 +7,7 @@ use fleet_dash::workshop::{Workshop, panel_rects};
 
 #[test]
 fn panel_layout_is_deterministic_and_sane() {
-    let (replay, ladder, blotter, heat) = panel_rects(900, 600);
+    let (replay, ladder, blotter, heat, ticket) = panel_rects(900, 600);
     // Right column: replay above heatmap. Left column: ladder above
     // blotter. Columns share edges; rows share edges.
     assert!(replay.y1 <= heat.y0 + 1.0, "replay above heatmap");
@@ -26,7 +26,10 @@ fn panel_layout_is_deterministic_and_sane() {
         assert!(r.width() > 0.0 && r.height() > 0.0, "{name} is empty");
     }
     // Deterministic: same dims, same rects.
-    assert_eq!(panel_rects(900, 600), (replay, ladder, blotter, heat));
+    assert_eq!(
+        panel_rects(900, 600),
+        (replay, ladder, blotter, heat, ticket)
+    );
 }
 
 #[test]
