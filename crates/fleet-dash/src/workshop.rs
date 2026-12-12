@@ -178,6 +178,9 @@ pub struct Workshop {
     last_frame: Option<Vec<u8>>,
     /// Frames rendered since construction (ADR-0007 skip-ratio metric).
     renders: u64,
+    /// Frames skipped by the compositor signature (ADR-0007: the skip
+    /// ratio is the damage-tracking evidence).
+    skips: u64,
 }
 
 impl Default for Workshop {
@@ -226,6 +229,7 @@ impl Workshop {
             last_dims: (0, 0),
             last_frame: None,
             renders: 0,
+            skips: 0,
         }
     }
 
@@ -276,6 +280,13 @@ impl Workshop {
         self.renders
     }
 
+    /// Frames skipped by the compositor signature. With `renders()`,
+    /// the skip ratio is the ADR-0007 damage-tracking evidence.
+    #[must_use]
+    pub fn skips(&self) -> u64 {
+        self.skips
+    }
+
     /// The correlation matrix of the live strategies' daily returns.
     #[must_use]
     pub fn correlation(&self) -> Vec<Vec<f64>> {
@@ -323,6 +334,7 @@ impl Workshop {
         sig_bytes.extend_from_slice(&h.to_le_bytes());
         let sig = fnv64(&sig_bytes);
         if sig == self.last_sig && self.last_dims == (w, h) && self.last_frame.is_some() {
+            self.skips += 1;
             return None;
         }
         // The status bar reserves the bottom 22px; panels sit above it.
@@ -450,11 +462,16 @@ impl Workshop {
                 &widget_kit::WidgetColors::default(),
             );
         }
-        // The status bar: cursor / ticks / renders / skip ratio.
-        let skip_pct = if self.renders > 0 {
-            100.0
-                - f64::from(u32::try_from(self.renders).unwrap_or(1)) * 100.0
-                    / f64::from(u32::try_from(self.renders.max(1)).unwrap_or(1))
+        // The status bar: cursor / ticks / renders / skip ratio. The
+        // counters are process telemetry, not scene state: they are
+        // deliberately outside the compositor signature (a counter in
+        // the sig would defeat skipping) and outside the determinism
+        // contract (the oracle compares the panel region only).
+        let total = self.renders.saturating_add(self.skips);
+        let skip_pct = if total > 0 {
+            let s = f64::from(u32::try_from(self.skips).unwrap_or(0));
+            let t = f64::from(u32::try_from(total).unwrap_or(1));
+            100.0 * s / t
         } else {
             0.0
         };
