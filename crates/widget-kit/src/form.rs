@@ -124,7 +124,7 @@ impl OrderTicket {
                     Focus::Qty => &mut self.qty,
                     Focus::Price => &mut self.price,
                 };
-                if slot.pop().is_some() { true } else { false }
+                slot.pop().is_some()
             }
             TicketKey::NextField => {
                 self.focus = match self.focus {

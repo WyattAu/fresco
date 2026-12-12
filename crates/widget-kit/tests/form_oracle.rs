@@ -8,7 +8,6 @@ use std::hash::{Hash, Hasher};
 
 use paint_kit::{Painter, Surface};
 use widget_kit::form::{OrderTicket, Side, TicketError, TicketKey, TicketOrder};
-use widget_kit::render::WidgetRenderer;
 use widget_kit::{DrawListPainter, Rect2D};
 
 const W: usize = 300;
@@ -47,7 +46,7 @@ fn typed_sequence_produces_a_validated_order() {
 #[test]
 fn validation_rejects_per_rule() {
     // Empty sym.
-    let mut ticket = OrderTicket::new("");
+    let ticket = OrderTicket::new("");
     assert_eq!(ticket.validate(), Err(TicketError::EmptySym));
     // Bad qty.
     let mut ticket = OrderTicket::new("BTC");
