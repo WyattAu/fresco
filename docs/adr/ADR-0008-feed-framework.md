@@ -36,6 +36,12 @@ default-off features and are additive, never on the oracle path.
 
 - Determinism contract: the same feed sequence in, the same
   composition out, pinned by FNV over the composed rows.
+- R-02 multiplexing lives here as state, not pixels: stale feeds are
+  named in `Composition::stale` and excluded from composition (a
+  panel renders the marker, never stale data); per-feed data age is
+  a pure function of the caller's ticks. The badge PIXELS land with
+  the first panel that consumes feed-kit (D-05/A-04), not in this
+  crate - feed-kit stays std-only with no render dependency.
 - fleet-dash keeps its `BlotterFeed` (a synthetic price generator,
   not a text/row feed); apps adopt feed-kit when they consume
   external named feeds. No forced migration.
