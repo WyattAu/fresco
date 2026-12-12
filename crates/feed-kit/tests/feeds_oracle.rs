@@ -1,0 +1,165 @@
+//! R-01 oracles: feed sequence in, pinned composition out. The
+//! three contracts are pinned directly: empty-is-not-error, bounded
+//! composition (round-robin order recorded), and the 1 Hz due
+//! check. Pins are FNV over the composed rows, decimal literals
+//! (the hex-transcription doctrine).
+
+use feed_kit::{FeedSet, HistoryFeed, Level, POLL_PERIOD_SECS, Row, TextFeed, poll_due};
+
+fn fnv(data: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in data {
+        h ^= u64::from(*byte);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// A scripted feed: yields the queued batches in order, then empty
+/// forever.
+struct ScriptedFeed {
+    name: String,
+    batches: Vec<Vec<Row>>,
+}
+
+impl ScriptedFeed {
+    fn new(name: &str, batches: Vec<Vec<Row>>) -> Box<Self> {
+        Box::new(ScriptedFeed {
+            name: name.to_string(),
+            batches,
+        })
+    }
+}
+
+impl TextFeed for ScriptedFeed {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn poll(&mut self) -> Vec<Row> {
+        if self.batches.is_empty() {
+            return Vec::new();
+        }
+        self.batches.remove(0)
+    }
+}
+
+fn row(ts: u64, text: &str) -> Row {
+    Row::info(ts, text)
+}
+
+#[test]
+fn feed_sequence_in_pins_composition_out() {
+    let mut set = FeedSet::new(64);
+    set.push(ScriptedFeed::new(
+        "prices",
+        vec![vec![row(1, "BTC 24000"), row(2, "BTC 24100")]],
+    ));
+    set.push(ScriptedFeed::new(
+        "alerts",
+        vec![vec![Row {
+            ts_secs: 1,
+            level: Level::Warn,
+            text: "latency 900ms".to_string(),
+        }]],
+    ));
+    let c1 = set.poll_all();
+    let mut bytes = Vec::new();
+    for r in &c1.rows {
+        bytes.extend_from_slice(&r.ts_secs.to_le_bytes());
+        bytes.push(u8::from(r.level == Level::Info));
+        bytes.extend_from_slice(r.text.as_bytes());
+        bytes.push(0);
+    }
+    // Determinism: the same composition hashes identically.
+    let c2 = {
+        let mut set2 = FeedSet::new(64);
+        set2.push(ScriptedFeed::new(
+            "prices",
+            vec![vec![row(1, "BTC 24000"), row(2, "BTC 24100")]],
+        ));
+        set2.push(ScriptedFeed::new(
+            "alerts",
+            vec![vec![Row {
+                ts_secs: 1,
+                level: Level::Warn,
+                text: "latency 900ms".to_string(),
+            }]],
+        ));
+        set2.poll_all()
+    };
+    assert_eq!(c1, c2, "the same feed sequence must compose identically");
+    assert_eq!(
+        fnv(&bytes),
+        4_991_623_117_202_438_939,
+        "composition pin drifted"
+    );
+    // Round-robin order: feed 0's first row, feed 1's first row, feed
+    // 0's second row.
+    assert_eq!(c1.rows.len(), 3);
+    assert_eq!(c1.rows.first().map(|r| r.text.as_str()), Some("BTC 24000"));
+    assert_eq!(
+        c1.rows.get(1).map(|r| r.text.as_str()),
+        Some("latency 900ms")
+    );
+    assert_eq!(c1.rows.get(2).map(|r| r.text.as_str()), Some("BTC 24100"));
+}
+
+#[test]
+fn empty_polls_are_normal_not_errors() {
+    let mut set = FeedSet::new(8);
+    set.push(ScriptedFeed::new("quiet", vec![Vec::new(), Vec::new()]));
+    let c = set.poll_all();
+    assert!(c.is_empty(), "an empty batch composes empty");
+    assert_eq!(c.deferred, 0);
+    // The feed stays healthy: a later batch still composes.
+    set.push(ScriptedFeed::new("late", vec![vec![row(5, "recovered")]]));
+    let c2 = set.poll_all();
+    assert_eq!(c2.rows.len(), 1, "empty polls must not wedge the set");
+}
+
+#[test]
+fn composition_is_bounded_and_deferred_is_counted() {
+    let mut set = FeedSet::new(4);
+    // Two feeds with 5 rows each: 10 total, cap 4.
+    let five = |base: u64| (0..5).map(|i| row(base + i, "row")).collect();
+    set.push(ScriptedFeed::new("a", vec![five(100)]));
+    set.push(ScriptedFeed::new("b", vec![five(200)]));
+    let c = set.poll_all();
+    assert_eq!(c.rows.len(), 4, "the bound holds");
+    assert_eq!(c.deferred, 6, "the rest is deferred, not lost");
+    // Round-robin: a0 b0 a1 b1.
+    let ts = |i: usize| c.rows.get(i).map(|r| r.ts_secs);
+    assert_eq!(ts(0), Some(100));
+    assert_eq!(ts(1), Some(200));
+    assert_eq!(ts(2), Some(101));
+    assert_eq!(ts(3), Some(201));
+}
+
+#[test]
+fn the_poll_cadence_is_one_hertz_by_tick_not_wall_clock() {
+    assert_eq!(POLL_PERIOD_SECS, 1, "the documented cadence");
+    assert!(poll_due(None, 0), "the first poll is always due");
+    assert!(!poll_due(Some(10), 10), "same tick is not due");
+    assert!(!poll_due(Some(10), 10 + POLL_PERIOD_SECS - 1));
+    assert!(poll_due(Some(10), 11), "one second later is due");
+    assert!(poll_due(Some(10), 1_000), "long gaps are due");
+}
+
+#[test]
+fn history_replay_is_deterministic_and_exhausts_to_empty() {
+    let recording: Vec<Row> = (0..7)
+        .map(|i| row(u64::try_from(i).unwrap_or(0), "evt"))
+        .collect();
+    let mut set = FeedSet::new(64);
+    set.push(Box::new(HistoryFeed::new("rec", recording.clone(), 3)));
+    let batches: Vec<Vec<Row>> = (0..4).map(|_| set.poll_all().rows).collect();
+    // 3 + 3 + 1 + 0: batch sizes follow the recording exactly.
+    assert_eq!(
+        batches.iter().map(Vec::len).collect::<Vec<_>>(),
+        vec![3, 3, 1, 0]
+    );
+    // The replay equals the recording, flattened, in order.
+    let flat: Vec<Row> = batches.into_iter().flatten().collect();
+    assert_eq!(flat, recording, "replay must preserve the recording");
+}

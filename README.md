@@ -30,6 +30,7 @@ estate; fresco owns the middle of the stack between semantics and pixels.
 | `wave-kit` | L4 numerics | implemented | ngspice raw + CSV waveform import, chart-catalog render, animated sweep export through video-kit. `publish = false` |
 | `image-fx` | L4 image ops | implemented | ImageMagick-class ops on paint-kit surfaces (grayscale, invert, threshold, convolve, flip, rotate, resize, composite, tint), corpus-pinned per op. `publish = false` |
 | `mesh-kit` | L4 mesh | implemented | STL (ascii + binary) and OFF import, orthographic projected render with painter's-algorithm depth sort. `publish = false` |
+| `feed-kit` | L4 feeds | implemented | Named text/row feeds: empty-is-not-error, bounded round-robin composition, 1 Hz tick-based poll cadence, HistoryFeed replay (ADR-0008). `publish = false` |
 
 Deferred by ADR: text shaping (`ADR-0002`), windowing (`ADR-0003`), the GPU
 backend (`ADR-0004`; placement and start triggers in `ADR-0006`), widgets and the reactive layer (`ADR-0001` roadmap).

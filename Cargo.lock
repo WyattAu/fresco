@@ -1233,6 +1233,10 @@ name = "fresco-ecs-kit"
 version = "1.2.0"
 
 [[package]]
+name = "fresco-feed-kit"
+version = "1.2.0"
+
+[[package]]
 name = "fresco-fluid-kit"
 version = "1.2.0"
 dependencies = [

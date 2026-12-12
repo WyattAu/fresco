@@ -72,6 +72,7 @@ above 80 percent per published crate.
   default-off feature). New in 0.3.0: `widget-kit` (a11y-kit via git dep),
   layout-kit gains the `taffy` feature (default off).
 - `docs/adr/` decisions; `docs/paradigms.md` paradigm index (651 to 1050).
+- New: `feed-kit` (app-support named text/row feeds: empty-is-not-error, bounded composition, 1 Hz tick cadence, ADR-0008), `publish = false`.
 - `SPEC.md` requirements and truth table. `REQUIREMENTS.md` traceability.
 
 ## Where the truth lives

@@ -29,6 +29,7 @@ members = [
     "crates/image-fx",
     "crates/mesh-kit",
     "crates/fresco-webdemo",
+    "crates/feed-kit",
 ]
 
 [workspace.package]

@@ -46,6 +46,12 @@ damage-tracked partial redraw as the core performance contract.
   `publish = false` by declaration (ADR-0005): the timed frame loop
   and the BMP-sequence oracle sink; real output backends behind
   default-off features.
+- L4 (`feed-kit`): app-support feed layer above nothing (std only,
+  zero workspace deps), `publish = false` by declaration (ADR-0008):
+  named text/row feeds under the empty-is-not-error contract,
+  bounded round-robin composition, and the tick-based 1 Hz poll
+  cadence; `HistoryFeed` replays recordings through the same
+  pipeline as live feeds.
 
 A lower layer must never name a higher layer's types.
 
