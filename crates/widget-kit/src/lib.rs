@@ -33,6 +33,7 @@ pub mod a11y;
 pub mod a11y_server;
 #[cfg(feature = "accesskit")]
 pub mod accesskit_bridge;
+pub mod dock;
 pub mod event;
 pub mod form;
 pub mod render;
