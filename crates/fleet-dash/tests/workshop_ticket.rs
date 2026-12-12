@@ -122,13 +122,11 @@ fn workshop_render_determinism_with_the_ticket() {
     ws.set_cursor(50);
     let f_at50_b = ws.render(w, h).map(|r| r.to_vec());
     assert!(f_at50_b.is_some());
-    let bar_rows = u64::from(h - 22) * u64::from(w) * 4;
-    let empty = Vec::new();
-    let a = f_at50_a.as_ref().unwrap_or(&empty);
-    let b = f_at50_b.as_ref().unwrap_or(&empty);
+    let bar_rows = usize::try_from(u64::from(h - 22) * u64::from(w) * 4).unwrap_or(0);
+    let a = f_at50_a.as_deref().and_then(|d| d.get(..bar_rows));
+    let b = f_at50_b.as_deref().and_then(|d| d.get(..bar_rows));
     assert_eq!(
-        &a[..bar_rows as usize],
-        &b[..bar_rows as usize],
+        a, b,
         "scrub determinism: the panels must return to the same pixels"
     );
 
