@@ -82,9 +82,9 @@ impl ReplaySink {
         );
         {
             let mut fx = ChartFx::new(&mut surface, &mut painter, 0.0);
-            // Equity area under the cursor history.
-            let chart = fresco_charts::EquityChart::new(frame.equity.clone());
-            chart.draw(
+            // Price series with trade markers (Q-05) + the replay cursor.
+            let closes: Vec<f64> = frame.closes.clone();
+            fleet_dash::replay::draw_price_with_trades(
                 &mut fx,
                 Rect {
                     x0: 8.0,
@@ -92,6 +92,9 @@ impl ReplaySink {
                     x1: f64::from(W) - 8.0,
                     y1: f64::from(H) - 90.0,
                 },
+                &closes,
+                &frame.trade_bars,
+                frame.n.saturating_sub(1),
             );
         }
         // State line.
@@ -154,6 +157,10 @@ impl EventSink for ReplaySink {
                     let _ = present.present(window.id(), W, H, &bytes);
                     self.last_sig = sig;
                     self.renders += 1;
+                    // Env-gated frame dump (visual verification).
+                    if let Some(path) = std::env::var_os("FRESCO_REPLAY_DUMP") {
+                        let _ = std::fs::write(&path, &bytes);
+                    }
                 }
                 self.frames += 1;
                 if self.frames.is_multiple_of(120) {
