@@ -6,6 +6,7 @@
 //! paint-kit/tests/effects_corpus.rs. Probe-gated on device.
 
 use paint_kit::effects::backdrop_blur;
+use paint_kit::painter::PaintBackend;
 use paint_kit::{Painter, Rect, Solid, Surface, Vec2};
 use window_kit::blit::blit_upscaled;
 use window_kit::gpu_present::GpuPresent;
@@ -203,6 +204,135 @@ fn gpu_glass_card_matches_cpu_reference() {
             assert!(
                 bad <= ALLOWED_BAD && mean <= GLOBAL_TOL,
                 "glass parity failed: bad {bad} (allowed {ALLOWED_BAD}), \
+                 worst {worst} (tol {BLOCK_TOL}), mean {mean:.2} (tol {GLOBAL_TOL})"
+            );
+        }
+    }
+}
+
+/// S1: the effects pass wired into `present_scene` (post-scene,
+/// pre-upscale). The scene path (GpuPainter recording -> present_scene)
+/// and the upload path (CPU surface -> present) run the SAME blur
+/// shader over the SAME shared kernel taps; the oracle is block-mean
+/// parity between the two GPU outputs (the difference is only the
+/// vello-vs-CPU raster AA at shape edges feeding the blur).
+#[test]
+fn scene_path_effects_match_upload_path() {
+    let Ok(mut upload) = GpuPresent::offscreen() else {
+        eprintln!("skip: no GPU device (probe-gated)");
+        return;
+    };
+    let Ok(mut scene_path) = GpuPresent::offscreen() else {
+        eprintln!("skip: no GPU device (probe-gated)");
+        return;
+    };
+    let s = scene();
+    let region = (16.0_f32, 16.0, 56.0, 56.0);
+    let sigma = 2.0_f64;
+    let tint = [24_u8, 40, 64, 160];
+
+    // The scene recording: the same op list through GpuPainter.
+    let mut rec = fresco_paint_gpu_kit::GpuPainter::new(0.25);
+    let mut scratch = Surface::new(LW, LH).unwrap_or_default();
+    let mut painter = Painter::default();
+    painter.fill_rect(
+        &mut scratch,
+        Rect::from_size(Vec2::new(0.0, 0.0), Vec2::new(96.0, 96.0)),
+        &paint_kit::Paint::from(Solid::new([24, 26, 32, 255])),
+    );
+    rec.fill_rect(
+        &mut scratch,
+        Rect::from_size(Vec2::new(0.0, 0.0), Vec2::new(96.0, 96.0)),
+        &paint_kit::Paint::from(Solid::new([24, 26, 32, 255])),
+    );
+    for i in 0..8 {
+        let rect = Rect::from_size(
+            Vec2::new(f64::from(i * 12), f64::from(10 + i * 10)),
+            Vec2::new(10.0, 10.0),
+        );
+        let color = [240, 80, u8::try_from(160 - i * 12).unwrap_or(0), 255];
+        painter.fill_rect(
+            &mut scratch,
+            rect,
+            &paint_kit::Paint::from(Solid::new(color)),
+        );
+        rec.fill_rect(
+            &mut scratch,
+            rect,
+            &paint_kit::Paint::from(Solid::new(color)),
+        );
+    }
+
+    let dims = (
+        u32::try_from(LW).unwrap_or(1),
+        u32::try_from(LH).unwrap_or(1),
+        u32::try_from(DW).unwrap_or(1),
+        u32::try_from(DH).unwrap_or(1),
+    );
+
+    // The upload path: CPU surface in, blur applied.
+    upload.resize(dims.0, dims.1, dims.2, dims.3);
+    upload.set_backdrop_blur(Some(region), sigma);
+    if let Err(e) = upload.present(s.data()) {
+        eprintln!("skip: GPU upload present failed: {e}");
+        return;
+    }
+    let Ok(upload_bytes) = upload.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+
+    // The scene path: vello paints, then the SAME blur pass runs.
+    scene_path.resize(dims.0, dims.1, dims.2, dims.3);
+    scene_path.set_backdrop_blur(Some(region), sigma);
+    if let Err(e) = scene_path.present_scene(rec.scene()) {
+        eprintln!("skip: present_scene failed: {e}");
+        return;
+    }
+    let Ok(scene_bytes) = scene_path.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+
+    assert_eq!(upload_bytes.len(), scene_bytes.len(), "frame size mismatch");
+    match compare(&upload_bytes, &scene_bytes) {
+        None => {} // sizes asserted equal above; nothing to compare
+        Some((bad, worst, mean)) => {
+            eprintln!("scene-vs-upload blur parity: bad {bad}, worst {worst}, mean {mean:.2}");
+            assert!(
+                bad <= ALLOWED_BAD && mean <= GLOBAL_TOL,
+                "scene blur parity failed: bad {bad} (allowed {ALLOWED_BAD}), \
+                 worst {worst} (tol {BLOCK_TOL}), mean {mean:.2} (tol {GLOBAL_TOL})"
+            );
+        }
+    }
+
+    // The glass variant: same composite on both paths.
+    upload.set_glass_card(Some(region), sigma, tint);
+    if let Err(e) = upload.present(s.data()) {
+        eprintln!("skip: GPU upload present failed: {e}");
+        return;
+    }
+    let Ok(upload_glass) = upload.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+    scene_path.set_glass_card(Some(region), sigma, tint);
+    if let Err(e) = scene_path.present_scene(rec.scene()) {
+        eprintln!("skip: present_scene failed: {e}");
+        return;
+    }
+    let Ok(scene_glass) = scene_path.readback() else {
+        eprintln!("skip: GPU readback failed");
+        return;
+    };
+    match compare(&upload_glass, &scene_glass) {
+        None => {} // sizes asserted equal above; nothing to compare
+        Some((bad, worst, mean)) => {
+            eprintln!("scene-vs-upload glass parity: bad {bad}, worst {worst}, mean {mean:.2}");
+            assert!(
+                bad <= ALLOWED_BAD && mean <= GLOBAL_TOL,
+                "scene glass parity failed: bad {bad} (allowed {ALLOWED_BAD}), \
                  worst {worst} (tol {BLOCK_TOL}), mean {mean:.2} (tol {GLOBAL_TOL})"
             );
         }

@@ -796,100 +796,8 @@ impl GpuPresent {
                 depth_or_array_layers: 1,
             },
         );
-        // GP-5: backdrop blur (two separable passes over the region;
-        // pass-through outside). Ping-pong preserves untouched texels
-        // via the shader's pass-through, so no seeding copies needed.
-        if let Some(blur) = self.blur.as_ref() {
-            let (rx, ry, rw, rh) = blur.region;
-            let rx0 = (rx.max(0.0).floor() as u32).min(self.scene_lw);
-            let ry0 = (ry.max(0.0).floor() as u32).min(self.scene_lh);
-            let rx1 = ((rx + rw).ceil() as u32).clamp(rx0, self.scene_lw);
-            let ry1 = ((ry + rh).ceil() as u32).clamp(ry0, self.scene_lh);
-            let mut encoder = self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("fresco-gpu-blur"),
-                });
-            // Horizontal pass.
-            self.queue.write_buffer(
-                &blur.region_buf,
-                0,
-                &blur_region_bytes(
-                    [
-                        self.scene_lw,
-                        self.scene_lh,
-                        rx0,
-                        ry0,
-                        rx1,
-                        ry1,
-                        blur.radius,
-                    ],
-                    blur.tint,
-                    true,
-                ),
-            );
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("fresco-gpu-blur-h"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &blur.pp_a_view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    ..Default::default()
-                });
-                pass.set_pipeline(&blur.pipeline);
-                pass.set_bind_group(0, &blur.bind_h, &[]);
-                pass.draw(0..3, 0..1);
-            }
-            self.queue.submit(Some(encoder.finish()));
-            // Vertical pass.
-            let mut encoder = self
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("fresco-gpu-blur-v"),
-                });
-            self.queue.write_buffer(
-                &blur.region_buf,
-                0,
-                &blur_region_bytes(
-                    [
-                        self.scene_lw,
-                        self.scene_lh,
-                        rx0,
-                        ry0,
-                        rx1,
-                        ry1,
-                        blur.radius,
-                    ],
-                    blur.tint,
-                    false,
-                ),
-            );
-            {
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("fresco-gpu-blur-v"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &blur.pp_b_view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    ..Default::default()
-                });
-                pass.set_pipeline(&blur.pipeline);
-                pass.set_bind_group(0, &blur.bind_v, &[]);
-                pass.draw(0..3, 0..1);
-            }
-            self.queue.submit(Some(encoder.finish()));
-        }
+        // GP-5: the effects pass runs post-scene-upload, pre-upscale.
+        self.run_backdrop_blur();
         let mut frame_guard: Option<wgpu::SurfaceTexture> = None;
         let view = match self.surface.as_ref() {
             Some((surface, _config)) => {
@@ -1020,6 +928,9 @@ impl GpuPresent {
         self.vello
             .render_to_texture(&self.device, &self.queue, scene, &self.scene_view, &params)
             .map_err(|e| GpuPresentError::Gpu(e.to_string()))?;
+        // S1: the effects pass runs post-scene, pre-upscale - the
+        // same contract the upload path has.
+        self.run_backdrop_blur();
         self.present_recorded_frame()
     }
 
@@ -1086,6 +997,108 @@ impl GpuPresent {
             let _ = f.write_all(&data);
         }
         buf.unmap();
+    }
+
+    /// GP-5: run the pending backdrop blur (two separable passes
+    /// over the region; pass-through outside). Ping-pong preserves
+    /// untouched texels via the shader's pass-through, so no seeding
+    /// copies needed. Called after the scene texture is populated
+    /// (upload or scene path), before the upscale pass reads
+    /// `self.bind` (which points at the blurred ping-pong when a
+    /// blur is active).
+    fn run_backdrop_blur(&mut self) {
+        let Some(blur) = self.blur.as_ref() else {
+            return;
+        };
+        let (rx, ry, rw, rh) = blur.region;
+        let rx0 = (rx.max(0.0).floor() as u32).min(self.scene_lw);
+        let ry0 = (ry.max(0.0).floor() as u32).min(self.scene_lh);
+        let rx1 = ((rx + rw).ceil() as u32).clamp(rx0, self.scene_lw);
+        let ry1 = ((ry + rh).ceil() as u32).clamp(ry0, self.scene_lh);
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fresco-gpu-blur"),
+            });
+        // Horizontal pass.
+        self.queue.write_buffer(
+            &blur.region_buf,
+            0,
+            &blur_region_bytes(
+                [
+                    self.scene_lw,
+                    self.scene_lh,
+                    rx0,
+                    ry0,
+                    rx1,
+                    ry1,
+                    blur.radius,
+                ],
+                blur.tint,
+                true,
+            ),
+        );
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("fresco-gpu-blur-h"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &blur.pp_a_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&blur.pipeline);
+            pass.set_bind_group(0, &blur.bind_h, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit(Some(encoder.finish()));
+        // Vertical pass.
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("fresco-gpu-blur-v"),
+            });
+        self.queue.write_buffer(
+            &blur.region_buf,
+            0,
+            &blur_region_bytes(
+                [
+                    self.scene_lw,
+                    self.scene_lh,
+                    rx0,
+                    ry0,
+                    rx1,
+                    ry1,
+                    blur.radius,
+                ],
+                blur.tint,
+                false,
+            ),
+        );
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("fresco-gpu-blur-v"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &blur.pp_b_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&blur.pipeline);
+            pass.set_bind_group(0, &blur.bind_v, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit(Some(encoder.finish()));
     }
 
     /// The upscale-and-present half shared by `present` and
