@@ -36,6 +36,7 @@ pub mod accesskit_bridge;
 pub mod dock;
 pub mod event;
 pub mod form;
+pub mod palette;
 pub mod render;
 pub mod table;
 pub mod theme;
