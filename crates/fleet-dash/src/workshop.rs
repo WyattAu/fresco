@@ -16,79 +16,162 @@ use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
 use tape_kit::Rng;
 use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
+use widget_kit::dock::Dock;
 use widget_kit::form::{OrderTicket, TicketKey, TicketOrder};
 use widget_kit::render::{WidgetColors, WidgetRenderer};
 
-/// The panel rects for a workspace of `w` x `h`: (replay, ladder,
-/// blotter, heatmap, ticket). Three columns: the left column stacks
-/// the ladder and blotter, the middle column stacks the replay and
-/// the correlation heatmap, the right column is the order ticket
-/// (the classic trading-workstation ticket rail).
+/// Panel ids of the canonical workshop dock (the tuple order of
+/// [`panel_rects`]): the left column stacks the ladder and blotter,
+/// the middle column stacks the replay and the correlation heatmap,
+/// and the right rail stacks the order ticket over the strategy
+/// monitor (the classic trading-workstation ticket rail).
+pub const REPLAY: usize = 0;
+/// Depth ladder panel id.
+pub const LADDER: usize = 1;
+/// Blotter panel id.
+pub const BLOTTER: usize = 2;
+/// Correlation heatmap panel id.
+pub const HEAT: usize = 3;
+/// Order ticket panel id.
+pub const TICKET: usize = 4;
+/// Strategy monitor panel id.
+pub const MONITOR: usize = 5;
+
+/// The canonical workshop dock (A-01 adoption of D-05): left column
+/// ladder over blotter, middle column replay over heatmap, right
+/// rail ticket over monitor.
 #[must_use]
-pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect, Rect) {
+pub fn default_dock() -> Dock {
+    let mid_share = 0.429_f64 / 0.649;
+    Dock::HSplit(
+        Box::new(Dock::VSplit(
+            Box::new(Dock::Leaf(LADDER)),
+            0.5,
+            Box::new(Dock::Leaf(BLOTTER)),
+        )),
+        0.351,
+        Box::new(Dock::HSplit(
+            Box::new(Dock::VSplit(
+                Box::new(Dock::Leaf(REPLAY)),
+                0.5,
+                Box::new(Dock::Leaf(HEAT)),
+            )),
+            mid_share,
+            Box::new(Dock::VSplit(
+                Box::new(Dock::Leaf(TICKET)),
+                0.6,
+                Box::new(Dock::Leaf(MONITOR)),
+            )),
+        )),
+    )
+}
+
+/// Lay `dock` out into the workshop chrome: the pad-inset viewport,
+/// each panel shrunk by half the gap so the 4px seams survive. The
+/// dock is the single source of truth for the panel geometry.
+#[must_use]
+pub fn dock_to_rects(dock: &Dock, w: u32, h: u32) -> Vec<(usize, Rect)> {
     let wf = f64::from(w);
     let hf = f64::from(h);
     let pad = 4.0;
     let gap = 4.0;
-    let usable_w = wf - pad * 2.0 - gap * 2.0;
-    let ticket_w = usable_w * 0.22;
-    let mid_w = (usable_w - ticket_w) * 0.55;
-    let left_w = usable_w - ticket_w - mid_w;
-    let row_h = (hf - pad * 2.0 - gap) * 0.5;
-    let lx = pad;
-    let mx = pad + left_w + gap;
-    let tx = mx + mid_w + gap;
-    let ty = pad;
-    let by = pad + row_h + gap;
-    // The right rail: the ticket above, the A-04 strategy monitor
-    // below, split at 60/40 of the rail height.
-    let rail_h = hf - pad * 2.0;
-    let ticket_h = rail_h * 0.6;
-    let mon_y = ty + ticket_h + gap;
-    let mon_h = rail_h - ticket_h - gap;
+    let inset = gap * 0.5;
+    let mut out = vec![
+        (
+            REPLAY,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+        (
+            LADDER,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+        (
+            BLOTTER,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+        (
+            HEAT,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+        (
+            TICKET,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+        (
+            MONITOR,
+            Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            },
+        ),
+    ];
+    for (id, r) in dock.layout_tagged(widget_kit::Size2D {
+        width: wf - pad * 2.0,
+        height: hf - pad * 2.0,
+    }) {
+        if let Some(slot) = out.iter_mut().find(|(pid, _)| *pid == id) {
+            slot.1 = Rect {
+                x0: r.x + pad + inset,
+                y0: r.y + pad + inset,
+                x1: r.x + pad + r.width - inset,
+                y1: r.y + pad + r.height - inset,
+            };
+        }
+    }
+    out
+}
+
+/// The canonical six-panel layout: the default dock laid out into
+/// (replay, ladder, blotter, heat, ticket, monitor).
+#[must_use]
+pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect, Rect) {
+    let rects = dock_to_rects(&default_dock(), w, h);
+    let get = |id: usize| -> Rect {
+        rects
+            .iter()
+            .find(|(pid, _)| *pid == id)
+            .map(|(_, r)| *r)
+            .unwrap_or(Rect {
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+            })
+    };
     (
-        // Replay: middle, top.
-        Rect {
-            x0: mx,
-            y0: ty,
-            x1: mx + mid_w,
-            y1: ty + row_h,
-        },
-        // Ladder: left, top.
-        Rect {
-            x0: lx,
-            y0: ty,
-            x1: lx + left_w,
-            y1: ty + row_h,
-        },
-        // Blotter: left, bottom.
-        Rect {
-            x0: lx,
-            y0: by,
-            x1: lx + left_w,
-            y1: by + row_h,
-        },
-        // Heatmap: middle, bottom.
-        Rect {
-            x0: mx,
-            y0: by,
-            x1: mx + mid_w,
-            y1: by + row_h,
-        },
-        // Ticket: the right rail, top 60 percent.
-        Rect {
-            x0: tx,
-            y0: ty,
-            x1: tx + ticket_w,
-            y1: ty + ticket_h,
-        },
-        // Strategy monitor: the right rail, bottom 40 percent.
-        Rect {
-            x0: tx,
-            y0: mon_y,
-            x1: tx + ticket_w,
-            y1: mon_y + mon_h,
-        },
+        get(REPLAY),
+        get(LADDER),
+        get(BLOTTER),
+        get(HEAT),
+        get(TICKET),
+        get(MONITOR),
     )
 }
 
@@ -200,6 +283,70 @@ impl LiveStrategy {
     }
 }
 
+/// The A-01 splitter handles: which dock split a ratio change
+/// addresses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Split {
+    /// The left column's ladder/blotter row split.
+    LeftRow,
+    /// The middle column's replay/heatmap row split.
+    MidRow,
+    /// The right rail's ticket/monitor row split.
+    RailRow,
+    /// The left/middle/rest column split (the root).
+    Columns,
+    /// The middle column vs the right rail split.
+    MidRight,
+}
+
+impl Split {
+    /// Apply `ratio` (clamped) to the addressed split. Returns false
+    /// when the tree shape does not carry the split (never, for the
+    /// canonical dock).
+    pub fn apply(self, dock: &mut Dock, ratio: f64) -> bool {
+        match self {
+            Split::LeftRow => match dock {
+                Dock::HSplit(a, _, _) => {
+                    a.set_ratio(ratio);
+                    true
+                }
+                _ => false,
+            },
+            Split::MidRow => match dock {
+                Dock::HSplit(_, _, b) => match b.as_mut() {
+                    Dock::HSplit(c, _, _) => {
+                        c.set_ratio(ratio);
+                        true
+                    }
+                    _ => false,
+                },
+                _ => false,
+            },
+            Split::RailRow => match dock {
+                Dock::HSplit(_, _, b) => match b.as_mut() {
+                    Dock::HSplit(_, _, c) => {
+                        c.set_ratio(ratio);
+                        true
+                    }
+                    _ => false,
+                },
+                _ => false,
+            },
+            Split::Columns => {
+                dock.set_ratio(ratio);
+                true
+            }
+            Split::MidRight => match dock {
+                Dock::HSplit(_, _, b) => {
+                    b.set_ratio(ratio);
+                    true
+                }
+                _ => false,
+            },
+        }
+    }
+}
+
 /// The composed quant workshop: streaming blotter, depth ladder,
 /// replay chart, and the strategy-correlation heatmap in one
 /// skip-gated surface.
@@ -212,6 +359,9 @@ pub struct Workshop {
     /// B-02: the streaming comparison strategies (correlation heatmap
     /// panel) - one session per workshop tick.
     strategies: Vec<LiveStrategy>,
+    /// A-01: the dock tree driving the panel geometry (the saved
+    /// layout is a corpus artifact).
+    dock: Dock,
     cursor: usize,
     last_sig: u64,
     last_dims: (u32, u32),
@@ -262,6 +412,7 @@ impl Workshop {
                 base_volume: 500.0,
             }),
             strategies,
+            dock: default_dock(),
             ticket: OrderTicket::new("BTC"),
             orders: Vec::new(),
             cursor: 0,
@@ -312,6 +463,40 @@ impl Workshop {
     /// Move the replay cursor to `n` (clamped to the tape).
     pub fn set_cursor(&mut self, n: usize) {
         self.cursor = n.min(self.tape.bars.len());
+    }
+
+    /// The workshop dock (A-01): the panel geometry's source of
+    /// truth.
+    #[must_use]
+    pub fn dock(&self) -> &Dock {
+        &self.dock
+    }
+
+    /// Move a splitter (clamped to the D-05 range). A ratio change
+    /// is scene state: the next render picks it up through the
+    /// signature.
+    pub fn set_split(&mut self, which: Split, ratio: f64) {
+        let _ = which.apply(&mut self.dock, ratio);
+    }
+
+    /// Save the dock layout (the canonical serialization - the
+    /// saved layout is a corpus artifact).
+    #[must_use]
+    pub fn dock_save(&self) -> String {
+        self.dock.save()
+    }
+
+    /// Load a dock layout. Returns false (and keeps the current
+    /// dock) for any malformed serialization - bad bytes are
+    /// rejected, never guessed at.
+    pub fn dock_load(&mut self, text: &str) -> bool {
+        match Dock::load(text) {
+            Some(d) => {
+                self.dock = d;
+                true
+            }
+            None => false,
+        }
     }
 
     /// The cursor position.
@@ -372,13 +557,15 @@ impl Workshop {
     /// skipped; the compositor holds the last frame).
     pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
         // Signature: cursor + tick counter + session count + the
-        // ticket state (fields, side, order log length) + dims. The
-        // ticket is part of the visible surface - a ticket edit that
-        // misses the signature goes stale (the oracle caught exactly
-        // that).
+        // ticket state (fields, side, order log length) + the dock
+        // layout (a splitter move re-renders) + dims. The ticket is
+        // part of the visible surface - a ticket edit that misses the
+        // signature goes stale (the oracle caught exactly that).
         let mut sig_bytes = Vec::new();
         sig_bytes.extend_from_slice(&self.cursor.to_le_bytes());
         sig_bytes.extend_from_slice(&self.feed.ticks().to_le_bytes());
+        sig_bytes.extend_from_slice(self.dock.save().as_bytes());
+        sig_bytes.push(0);
         sig_bytes.extend_from_slice(
             &u64::try_from(self.strategy_sessions())
                 .unwrap_or(0)
@@ -403,7 +590,29 @@ impl Workshop {
         // The status bar reserves the bottom 22px; panels sit above it.
         let bar_h = 22.0_f64;
         let panel_h = h.saturating_sub(22);
-        let (replay_r, ladder_r, blotter_r, heat_r, ticket_r, monitor_r) = panel_rects(w, panel_h);
+        let (replay_r, ladder_r, blotter_r, heat_r, ticket_r, monitor_r) = {
+            let rects = dock_to_rects(&self.dock, w, panel_h);
+            let get = |id: usize| -> Rect {
+                rects
+                    .iter()
+                    .find(|(pid, _)| *pid == id)
+                    .map(|(_, r)| *r)
+                    .unwrap_or(Rect {
+                        x0: 0.0,
+                        y0: 0.0,
+                        x1: 0.0,
+                        y1: 0.0,
+                    })
+            };
+            (
+                get(REPLAY),
+                get(LADDER),
+                get(BLOTTER),
+                get(HEAT),
+                get(TICKET),
+                get(MONITOR),
+            )
+        };
         let bar_rect = Rect2D {
             x: 0.0,
             y: f64::from(panel_h),

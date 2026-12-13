@@ -17,12 +17,16 @@ fn six_panel_layout_is_deterministic_and_sane() {
     assert_eq!(replay.y0, ladder.y0, "top row aligned");
     assert_eq!(blotter.y0, heat.y0, "bottom row aligned");
     // Ticket is the right rail's top 60 percent; the A-04 monitor
-    // fills the rest below it, sharing the rail's edges.
-    assert!((ticket.y0 - 4.0).abs() < 1e-9, "ticket starts at the pad");
+    // fills the rest below it, sharing the rail's edges. The pad
+    // (4) plus the half-gap inset (2) put the ticket at y 6.
+    assert!((ticket.y0 - 6.0).abs() < 1e-9, "ticket starts at pad+inset");
     assert!(ticket.y1 <= monitor.y0 + 1.0, "ticket above the monitor");
     assert_eq!(monitor.x0, ticket.x0, "the monitor shares the rail");
     assert_eq!(monitor.x1, ticket.x1, "the monitor shares the rail width");
-    assert!((monitor.y1 - 596.0).abs() < 1e-9, "monitor ends at the pad");
+    assert!(
+        (monitor.y1 - 594.0).abs() < 1e-9,
+        "monitor ends at pad+inset from 600"
+    );
     // All panels on-canvas and non-empty.
     for (name, r) in [
         ("replay", replay),

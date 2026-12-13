@@ -31,6 +31,11 @@ use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
 use widget_kit::table::{Table, VecModel};
 
+/// The measurement lock: the timing gates are calibrated alone-mode,
+/// so they serialize against each other even under the parallel test
+/// runner (contention breaks the gates, not the code).
+static MEASURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn symbols(n: usize) -> Vec<String> {
     (0..n).map(|i| format!("I{i:03}")).collect()
 }
@@ -46,6 +51,7 @@ fn pct(mut v: Vec<u128>, p: f64) -> u128 {
 /// S-01: 120 instruments streaming through the workshop render.
 #[test]
 fn s01_hundred_instrument_stream_holds_the_frame_budget() {
+    let _gate = MEASURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut ws = Workshop::with_instruments(symbols(120), 1);
     let (w, h) = (640_u32, 400_u32);
     let mut frame_us = Vec::new();
@@ -79,6 +85,7 @@ fn s01_hundred_instrument_stream_holds_the_frame_budget() {
 /// S-02: the 100k-row blotter, windowed paint.
 #[test]
 fn s02_hundred_k_row_blotter_paint_budget() {
+    let _gate = MEASURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let headers = vec![
         "sym".to_string(),
         "last".to_string(),
@@ -191,6 +198,7 @@ fn s03_frame_memory_and_paint_stability() {
 /// S-04: startup - construction to first rendered frame.
 #[test]
 fn s04_startup_budget() {
+    let _gate = MEASURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let t0 = Instant::now();
     let mut ws = Workshop::with_instruments(symbols(120), 9);
     let bytes = ws.render(640, 400);

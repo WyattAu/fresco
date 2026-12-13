@@ -124,6 +124,73 @@ impl Dock {
         }
     }
 
+    /// Lay out into `viewport`, returning one (panel id, rect) pair
+    /// per leaf in tree order. The ids are the leaves' panel ids.
+    #[must_use]
+    pub fn layout_tagged(&self, viewport: Size2D) -> Vec<(usize, Rect2D)> {
+        let mut out = Vec::new();
+        self.layout_tagged_into(viewport, &mut out);
+        out
+    }
+
+    fn layout_tagged_into(&self, vp: Size2D, out: &mut Vec<(usize, Rect2D)>) {
+        match self {
+            Dock::Leaf(id) => out.push((
+                *id,
+                Rect2D {
+                    x: 0.0,
+                    y: 0.0,
+                    width: vp.width,
+                    height: vp.height,
+                },
+            )),
+            Dock::HSplit(a, r, b) => {
+                let left_w = (vp.width * *r).floor().max(1.0);
+                let right_w = (vp.width - left_w).max(1.0);
+                a.layout_tagged_into(
+                    Size2D {
+                        width: left_w,
+                        height: vp.height,
+                    },
+                    out,
+                );
+                let mark = out.len();
+                b.layout_tagged_into(
+                    Size2D {
+                        width: right_w,
+                        height: vp.height,
+                    },
+                    out,
+                );
+                for rect in out.iter_mut().skip(mark) {
+                    rect.1.x += left_w;
+                }
+            }
+            Dock::VSplit(a, r, b) => {
+                let top_h = (vp.height * *r).floor().max(1.0);
+                let bot_h = (vp.height - top_h).max(1.0);
+                a.layout_tagged_into(
+                    Size2D {
+                        width: vp.width,
+                        height: top_h,
+                    },
+                    out,
+                );
+                let mark = out.len();
+                b.layout_tagged_into(
+                    Size2D {
+                        width: vp.width,
+                        height: bot_h,
+                    },
+                    out,
+                );
+                for rect in out.iter_mut().skip(mark) {
+                    rect.1.y += top_h;
+                }
+            }
+        }
+    }
+
     /// Canonical serialization: fixed-precision ratios, fixed
     /// grammar. The same tree saves to the same bytes, always.
     #[must_use]
