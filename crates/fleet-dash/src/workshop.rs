@@ -25,7 +25,7 @@ use widget_kit::render::{WidgetColors, WidgetRenderer};
 /// the correlation heatmap, the right column is the order ticket
 /// (the classic trading-workstation ticket rail).
 #[must_use]
-pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect) {
+pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect, Rect) {
     let wf = f64::from(w);
     let hf = f64::from(h);
     let pad = 4.0;
@@ -40,6 +40,12 @@ pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect) {
     let tx = mx + mid_w + gap;
     let ty = pad;
     let by = pad + row_h + gap;
+    // The right rail: the ticket above, the A-04 strategy monitor
+    // below, split at 60/40 of the rail height.
+    let rail_h = hf - pad * 2.0;
+    let ticket_h = rail_h * 0.6;
+    let mon_y = ty + ticket_h + gap;
+    let mon_h = rail_h - ticket_h - gap;
     (
         // Replay: middle, top.
         Rect {
@@ -69,12 +75,19 @@ pub fn panel_rects(w: u32, h: u32) -> (Rect, Rect, Rect, Rect, Rect) {
             x1: mx + mid_w,
             y1: by + row_h,
         },
-        // Ticket: the right rail, full height.
+        // Ticket: the right rail, top 60 percent.
         Rect {
             x0: tx,
             y0: ty,
             x1: tx + ticket_w,
-            y1: hf - pad,
+            y1: ty + ticket_h,
+        },
+        // Strategy monitor: the right rail, bottom 40 percent.
+        Rect {
+            x0: tx,
+            y0: mon_y,
+            x1: tx + ticket_w,
+            y1: mon_y + mon_h,
         },
     )
 }
@@ -141,7 +154,24 @@ pub struct LiveStrategy {
     pub name: String,
     /// Equity per session (grows with ticks).
     pub equity: Vec<f64>,
+    /// Synthetic position: 1 long, 0 flat (A-04 monitor state).
+    pub position: i64,
+    /// Synthetic fill count (a flip logs one fill).
+    pub fills: usize,
     rng: Rng,
+}
+
+/// The A-04 monitor row state for one streaming strategy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StrategyStatus {
+    /// The strategy name.
+    pub name: String,
+    /// Mark equity (last session).
+    pub equity: f64,
+    /// 1 long, 0 flat.
+    pub position: i64,
+    /// Fills logged so far (position flips).
+    pub fills: usize,
 }
 
 impl LiveStrategy {
@@ -149,6 +179,8 @@ impl LiveStrategy {
         Self {
             name: name.to_string(),
             equity: vec![10_000.0],
+            position: 0,
+            fills: 0,
             rng: Rng::new(seed),
         }
     }
@@ -157,6 +189,14 @@ impl LiveStrategy {
         let last = self.equity.last().copied().unwrap_or(10_000.0);
         let next = last * (1.0 + self.rng.normal() * vol);
         self.equity.push(next);
+        // A-04: a deterministic synthetic regime - one chance in five
+        // per session that the position flips, logging a fill. The
+        // seed drives everything: the same seed, the same trade
+        // history.
+        if self.rng.unit() < 0.2 {
+            self.position = 1 - self.position;
+            self.fills += 1;
+        }
     }
 }
 
@@ -242,6 +282,13 @@ impl Workshop {
         }
     }
 
+    /// Advance `k` ticks (the scale lab and the monitors drive this).
+    pub fn tick_n(&mut self, k: usize) {
+        for _ in 0..k {
+            self.tick();
+        }
+    }
+
     /// Route a ticket key into the order ticket. A valid Submit
     /// appends the order to the log and resets the ticket.
     pub fn handle_ticket_key(&mut self, key: TicketKey) -> bool {
@@ -304,6 +351,22 @@ impl Workshop {
         self.strategies.first().map(|s| s.equity.len()).unwrap_or(0)
     }
 
+    /// The A-04 monitor state: per-strategy name, equity, position,
+    /// and fill count, in registration order. Pure function of the
+    /// tick count (the seed drives the regime).
+    #[must_use]
+    pub fn strategy_status(&self) -> Vec<StrategyStatus> {
+        self.strategies
+            .iter()
+            .map(|s| StrategyStatus {
+                name: s.name.clone(),
+                equity: s.equity.last().copied().unwrap_or(10_000.0),
+                position: s.position,
+                fills: s.fills,
+            })
+            .collect()
+    }
+
     /// Paint the composed workspace if any input changed. Returns
     /// None when the signature is unchanged (paint and present both
     /// skipped; the compositor holds the last frame).
@@ -340,7 +403,7 @@ impl Workshop {
         // The status bar reserves the bottom 22px; panels sit above it.
         let bar_h = 22.0_f64;
         let panel_h = h.saturating_sub(22);
-        let (replay_r, ladder_r, blotter_r, heat_r, ticket_r) = panel_rects(w, panel_h);
+        let (replay_r, ladder_r, blotter_r, heat_r, ticket_r, monitor_r) = panel_rects(w, panel_h);
         let bar_rect = Rect2D {
             x: 0.0,
             y: f64::from(panel_h),
@@ -444,7 +507,7 @@ impl Workshop {
                 [220, 90, 70, 255],
             );
         }
-        // The order ticket (D-03): the right rail, full height.
+        // The order ticket (D-03): the right rail, top 60 percent.
         {
             let mut dl = DrawListPainter {
                 surface: &mut surface,
@@ -461,6 +524,57 @@ impl Workshop {
                 },
                 &widget_kit::WidgetColors::default(),
             );
+        }
+        // The strategy monitor (A-04): the quant operator's home
+        // screen - per-strategy equity, position, fills. Deterministic
+        // text rows: the seed drives the regime, so the same tick
+        // count paints the same rows.
+        {
+            let mut dl = DrawListPainter {
+                surface: &mut surface,
+                painter: &mut painter,
+                colors: widget_kit::WidgetColors::default(),
+            };
+            dl.panel(
+                Rect2D {
+                    x: monitor_r.x0,
+                    y: monitor_r.y0,
+                    width: monitor_r.width(),
+                    height: monitor_r.height(),
+                },
+                WidgetColors::default().button,
+            );
+            dl.label_text(
+                Rect2D {
+                    x: monitor_r.x0 + 4.0,
+                    y: monitor_r.y0 + 2.0,
+                    width: monitor_r.width() - 8.0,
+                    height: title_h,
+                },
+                "strategies",
+                12.0,
+                WidgetColors::default().text,
+            );
+            let row_h = 15.0_f64;
+            for (i, st) in self.strategy_status().into_iter().enumerate() {
+                let y = monitor_r.y0 + title_h + 2.0 + row_h * i as f64;
+                if y + row_h > monitor_r.y1 {
+                    break;
+                }
+                let pos = if st.position == 1 { "LONG" } else { "flat" };
+                let line = format!("{} {:.1} {pos} fills {}", st.name, st.equity, st.fills);
+                dl.label_text(
+                    Rect2D {
+                        x: monitor_r.x0 + 4.0,
+                        y,
+                        width: monitor_r.width() - 8.0,
+                        height: row_h,
+                    },
+                    &line,
+                    12.0,
+                    WidgetColors::default().text,
+                );
+            }
         }
         // The status bar: cursor / ticks / renders / skip ratio. The
         // counters are process telemetry, not scene state: they are

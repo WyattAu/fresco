@@ -6,8 +6,8 @@ use fleet_dash::workshop::{Workshop, panel_rects};
 use widget_kit::form::{Side, TicketKey};
 
 #[test]
-fn five_panel_layout_is_deterministic_and_sane() {
-    let (replay, ladder, blotter, heat, ticket) = panel_rects(900, 600);
+fn six_panel_layout_is_deterministic_and_sane() {
+    let (replay, ladder, blotter, heat, ticket, monitor) = panel_rects(900, 600);
     // Columns: ladder+blotter left, replay+heatmap middle, ticket
     // right rail.
     assert!(ladder.x1 <= replay.x0 + 1.0, "left column before middle");
@@ -16,9 +16,13 @@ fn five_panel_layout_is_deterministic_and_sane() {
     // y, blotter/heatmap share the bottom-row y.
     assert_eq!(replay.y0, ladder.y0, "top row aligned");
     assert_eq!(blotter.y0, heat.y0, "bottom row aligned");
-    // Ticket is the full-height right rail.
+    // Ticket is the right rail's top 60 percent; the A-04 monitor
+    // fills the rest below it, sharing the rail's edges.
     assert!((ticket.y0 - 4.0).abs() < 1e-9, "ticket starts at the pad");
-    assert!((ticket.y1 - 596.0).abs() < 1e-9, "ticket ends at the pad");
+    assert!(ticket.y1 <= monitor.y0 + 1.0, "ticket above the monitor");
+    assert_eq!(monitor.x0, ticket.x0, "the monitor shares the rail");
+    assert_eq!(monitor.x1, ticket.x1, "the monitor shares the rail width");
+    assert!((monitor.y1 - 596.0).abs() < 1e-9, "monitor ends at the pad");
     // All panels on-canvas and non-empty.
     for (name, r) in [
         ("replay", replay),
@@ -26,6 +30,7 @@ fn five_panel_layout_is_deterministic_and_sane() {
         ("blotter", blotter),
         ("heat", heat),
         ("ticket", ticket),
+        ("monitor", monitor),
     ] {
         assert!(r.x0 >= 0.0 && r.y0 >= 0.0, "{name} starts off-canvas");
         assert!(r.x1 <= 900.0 && r.y1 <= 600.0, "{name} ends off-canvas");
@@ -34,7 +39,7 @@ fn five_panel_layout_is_deterministic_and_sane() {
     // Deterministic.
     assert_eq!(
         panel_rects(900, 600),
-        (replay, ladder, blotter, heat, ticket)
+        (replay, ladder, blotter, heat, ticket, monitor)
     );
 }
 
