@@ -18,3 +18,10 @@ jobs:
     # CI-CORE C1: the estate's shared gate matrix; inline check/test
     # duplicates live in the kit, not here.
     uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
+    with:
+      # Crates added after the v1.2.0 baseline tag: cargo-semver-checks
+      # cannot build their baseline manifests from the old tree (no
+      # `package` table at the looked-up path). They rejoin the gate at
+      # the next release tag (owner-called).
+      semver-exclude: fresco-feed-kit fresco-tape-kit
+    secrets: inherit
