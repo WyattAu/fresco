@@ -1,100 +1,20 @@
-name: CI
+name: ci
 on:
   push:
     branches: [main]
   pull_request:
   schedule:
     - cron: "0 6 1 * *" # monthly bitrot (estate invariant 7)
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install ALSA + fontconfig headers (audio/video features)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
-          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
-      - run: cargo check --workspace --all-features
-      - run: cargo check --workspace --no-default-features
-
-  test:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install ALSA + fontconfig headers (audio/video features)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
-          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
-      - run: cargo test --workspace --all-features
-
-  clippy:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Install ALSA + fontconfig headers (audio/video features)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
-          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
-      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-  fmt:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: cargo fmt --all -- --check
-
-  msrv:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.92.0
-      - uses: Swatinem/rust-cache@v2
-      - name: Install ALSA + fontconfig headers (audio/video features)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
-          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
-      # Default features only: opt-in features (shaping/atspi) carry
-      # their own newer rust-version via the MSRV-aware resolver and
-      # are gated by the modern-toolchain jobs.
-      - run: cargo check --workspace
-
-  experimental:
-    # next-toolchain allowed-fail leg (estate invariant 7)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-      - name: Install ALSA + fontconfig headers (audio/video features)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
-          pkg-config --exists alsa || { echo 'alsa.pc missing after install'; sudo apt-get install -y --reinstall libasound2-dev; pkg-config --exists alsa; }
-      - run: cargo check --workspace --all-features
+  gate:
+    # CI-CORE C1: the estate's shared gate matrix; inline check/test
+    # duplicates live in the kit, not here.
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
