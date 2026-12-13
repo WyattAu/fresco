@@ -239,3 +239,54 @@ pub fn workshop_verify(args: &Value) -> Result<Value, String> {
         "matches": got == expected,
     }))
 }
+
+/// `workshop_ops`: the M-03 live ops console - the workshop health
+/// (renders, skips, skip ratio, feed ticks, sessions, orders,
+/// panels, dock) plus the rendered ops strip's frame hash. The
+/// strip renders in fresco; the JSON is the agent-consumable form.
+pub fn workshop_ops(args: &Value) -> Result<Value, String> {
+    let seed = as_u64(args, "seed")?;
+    let ticks = as_usize_arg(args, "ticks")?;
+    let ws = build(seed, ticks);
+    let snap = ws.ops_snapshot();
+    let strip_w = 560_usize;
+    let strip_h = 26_usize;
+    let mut surface = paint_kit::Surface::new(strip_w, strip_h)
+        .ok_or_else(|| "cannot allocate the ops strip surface".to_string())?;
+    let mut painter = paint_kit::Painter::default();
+    {
+        use widget_kit::DrawListPainter;
+        let mut dl = DrawListPainter {
+            surface: &mut surface,
+            painter: &mut painter,
+            colors: widget_kit::WidgetColors::default(),
+        };
+        fleet_dash::workshop::draw_ops_console(
+            &mut dl,
+            widget_kit::Rect2D {
+                x: 0.0,
+                y: 0.0,
+                width: f64::from(u32::try_from(strip_w).unwrap_or(u32::MAX)),
+                height: f64::from(u32::try_from(strip_h).unwrap_or(u32::MAX)),
+            },
+            &snap,
+            &widget_kit::WidgetColors::default(),
+        );
+    }
+    let strip_fnv = frame_hash(surface.data());
+    Ok(json!({
+        "state": {
+            "ticks": snap.ticks,
+            "sessions": snap.sessions,
+            "cursor": snap.cursor,
+            "orders": snap.orders,
+            "renders": snap.renders,
+            "skips": snap.skips,
+            "skip_pct": snap.skip_pct,
+            "panels": snap.panels,
+            "dock": snap.dock,
+        },
+        "strip_fnv": format!("{strip_fnv:#018x}"),
+        "strip": {"width": strip_w, "height": strip_h},
+    }))
+}

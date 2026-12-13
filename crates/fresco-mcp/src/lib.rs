@@ -22,6 +22,8 @@
 //!   by agents (M-01) - stateless by determinism, the same input
 //!   sequence in, the same hash and state out (fresco-mcp v2 scope,
 //!   quant-first).
+//! - `workshop_ops`: the M-03 live ops console - workshop health
+//!   plus the rendered ops strip's hash.
 
 use serde_json::{Value, json};
 use std::hint::black_box;
@@ -52,6 +54,11 @@ pub fn tool_catalog() -> Vec<Value> {
             "name": "workshop_interact",
             "description": "Drive the workshop with an ordered action list (tick / cursor / ticket key / splitter move) and report the final state, frame hash, and dock serialization. Stateless: the full sequence in one call.",
             "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"actions":{"type":"array"},"width":{"type":"integer"},"height":{"type":"integer"}},"required":["seed","actions"]}
+        }),
+        json!({
+            "name": "workshop_ops",
+            "description": "The M-03 live ops console: workshop health (renders, skips, skip ratio, feed ticks, sessions, orders, dock) plus the rendered ops strip's FNV hash. The strip renders in fresco; the JSON is the agent form.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"ticks":{"type":"integer"}},"required":["seed","ticks"]}
         }),
         json!({
             "name": "workshop_verify",
@@ -414,6 +421,7 @@ pub fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "workshop_query" => workshop::workshop_query(args),
         "workshop_interact" => workshop::workshop_interact(args),
         "workshop_verify" => workshop::workshop_verify(args),
+        "workshop_ops" => workshop::workshop_ops(args),
         other => Err(format!("unknown tool '{other}'")),
     }
 }

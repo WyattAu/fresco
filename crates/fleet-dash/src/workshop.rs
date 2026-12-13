@@ -202,6 +202,40 @@ pub fn grid_rects(w: u32, h: u32, cols: usize, rows: usize) -> Vec<Rect> {
     rects
 }
 
+/// The M-03 ops console strip: the snapshot rendered as one
+/// deterministic text row - the operator view the fleet-dash
+/// pattern implies. Same snapshot in, same pixels out.
+pub fn draw_ops_console(
+    renderer: &mut dyn WidgetRenderer,
+    rect: Rect2D,
+    snap: &OpsSnapshot,
+    colors: &WidgetColors,
+) {
+    renderer.panel(rect, colors.button);
+    let line = format!(
+        "ops ticks {} sessions {} cursor {} orders {} renders {} skips {} skip {:.0}% panels {}",
+        snap.ticks,
+        snap.sessions,
+        snap.cursor,
+        snap.orders,
+        snap.renders,
+        snap.skips,
+        snap.skip_pct,
+        snap.panels,
+    );
+    renderer.label_text(
+        Rect2D {
+            x: rect.x + 4.0,
+            y: rect.y + (rect.height - 14.0) * 0.5,
+            width: (rect.width - 8.0).max(0.0),
+            height: 14.0,
+        },
+        &line,
+        12.0,
+        colors.text,
+    );
+}
+
 /// The status bar: a bottom strip with text segments. Deterministic:
 /// segments in, pinned pixels out.
 pub fn draw_status_bar(
@@ -255,6 +289,29 @@ pub struct StrategyStatus {
     pub position: i64,
     /// Fills logged so far (position flips).
     pub fills: usize,
+}
+
+/// The M-03 ops snapshot: workshop health for the operator console.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpsSnapshot {
+    /// Feed ticks so far.
+    pub ticks: u64,
+    /// Sessions per streaming strategy.
+    pub sessions: usize,
+    /// The replay cursor.
+    pub cursor: usize,
+    /// Orders in the log.
+    pub orders: usize,
+    /// Frames actually painted (ADR-0007).
+    pub renders: u64,
+    /// Frames skipped by the compositor signature.
+    pub skips: u64,
+    /// The skip ratio in percent (the damage-tracking evidence).
+    pub skip_pct: f64,
+    /// Docked panel count.
+    pub panels: usize,
+    /// The dock serialization (the saved-layout artifact).
+    pub dock: String,
 }
 
 impl LiveStrategy {
@@ -534,6 +591,31 @@ impl Workshop {
     #[must_use]
     pub fn feed_ticks(&self) -> u64 {
         self.feed.ticks()
+    }
+
+    /// The M-03 ops snapshot: the workshop health an operator (or an
+    /// agent) reads. Pure function of the render history + inputs.
+    #[must_use]
+    pub fn ops_snapshot(&self) -> OpsSnapshot {
+        let total = self.renders.saturating_add(self.skips);
+        let skip_pct = if total > 0 {
+            let s = f64::from(u32::try_from(self.skips).unwrap_or(0));
+            let t = f64::from(u32::try_from(total).unwrap_or(1));
+            100.0 * s / t
+        } else {
+            0.0
+        };
+        OpsSnapshot {
+            ticks: self.feed.ticks(),
+            sessions: self.strategy_sessions(),
+            cursor: self.cursor,
+            orders: self.orders.len(),
+            renders: self.renders,
+            skips: self.skips,
+            skip_pct,
+            panels: self.dock.leaves(),
+            dock: self.dock.save(),
+        }
     }
 
     /// Sessions per streaming strategy (grows one per workshop tick).

@@ -168,3 +168,24 @@ fn the_dump_writes_a_readable_bmp() {
         "a BMP carries at least its header"
     );
 }
+
+#[test]
+fn the_ops_console_reports_health_and_renders_deterministically() {
+    let a = call("workshop_ops", json!({"seed": 11_u64, "ticks": 6_u64}));
+    let b = call("workshop_ops", json!({"seed": 11_u64, "ticks": 6_u64}));
+    assert_eq!(a, b, "the ops console is deterministic");
+    let state = a.get("state").unwrap_or(&Value::Null);
+    assert_eq!(state.get("sessions").and_then(Value::as_u64), Some(7));
+    assert_eq!(
+        state.get("renders").and_then(Value::as_u64),
+        Some(0),
+        "the ops snapshot renders nothing itself"
+    );
+    assert!(state.get("skip_pct").is_some() && state.get("dock").is_some());
+    // The rendered strip carries its own stable hash.
+    let strip = a
+        .get("strip_fnv")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    assert!(strip.starts_with("0x"), "the strip hash: {strip}");
+}

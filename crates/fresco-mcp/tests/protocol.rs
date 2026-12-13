@@ -37,8 +37,8 @@ fn ping_and_tools_list() {
         .unwrap_or_default();
     assert_eq!(
         tools.len(),
-        10,
-        "the ten-tool catalog (v1 six + the M-01 workshop four)"
+        11,
+        "the eleven-tool catalog (v1 six + the workshop five)"
     );
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert!(names.contains(&"render_rects"));
@@ -47,6 +47,7 @@ fn ping_and_tools_list() {
     assert!(names.contains(&"workshop_query"));
     assert!(names.contains(&"workshop_interact"));
     assert!(names.contains(&"workshop_verify"));
+    assert!(names.contains(&"workshop_ops"));
 }
 
 #[test]
