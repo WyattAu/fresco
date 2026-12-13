@@ -24,8 +24,10 @@
 //! if (rc === 0) requestAnimationFrame(tick);
 //! ```
 //!
-//! Runtime browser verification is pending a served-page harness;
-//! the wasm32 compile gates (default and `web`) run in CI.
+//! Lane: wasm (IO-lanes doctrine). Compile gates: wasm32-unknown-
+//! unknown AND wasm32-wasip1, default and web features, all four
+//! verified green. Browser RUNTIME verification is pending a
+//! served-page harness - a build-verified claim until then.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU32, Ordering};
