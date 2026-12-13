@@ -278,6 +278,16 @@ pub struct LiveStrategy {
     rng: Rng,
 }
 
+/// The per-window frame cache bound (A-02): the workshop presents
+/// up to four windows without unbounded memory (the S-03 doctrine).
+pub const MAX_WINDOWS: usize = 4;
+
+/// One window's held frame + the signature it was painted for.
+struct FrameEntry {
+    sig: u64,
+    data: Vec<u8>,
+}
+
 /// The A-04 monitor row state for one streaming strategy.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrategyStatus {
@@ -420,9 +430,11 @@ pub struct Workshop {
     /// layout is a corpus artifact).
     dock: Dock,
     cursor: usize,
-    last_sig: u64,
-    last_dims: (u32, u32),
-    last_frame: Option<Vec<u8>>,
+    /// A-02: per-window frame caches - each presenter (dims) holds
+    /// its own last frame and signature, so N windows present one
+    /// workspace state independently. Bounded: MAX_WINDOWS entries,
+    /// cleared wholesale when full (deterministic, never unbounded).
+    frames: std::collections::HashMap<(u32, u32), FrameEntry>,
     /// Frames rendered since construction (ADR-0007 skip-ratio metric).
     renders: u64,
     /// Frames skipped by the compositor signature (ADR-0007: the skip
@@ -473,9 +485,7 @@ impl Workshop {
             ticket: OrderTicket::new("BTC"),
             orders: Vec::new(),
             cursor: 0,
-            last_sig: 0,
-            last_dims: (0, 0),
-            last_frame: None,
+            frames: std::collections::HashMap::new(),
             renders: 0,
             skips: 0,
         }
@@ -671,7 +681,11 @@ impl Workshop {
         sig_bytes.extend_from_slice(&w.to_le_bytes());
         sig_bytes.extend_from_slice(&h.to_le_bytes());
         let sig = fnv64(&sig_bytes);
-        if sig == self.last_sig && self.last_dims == (w, h) && self.last_frame.is_some() {
+        let held = self
+            .frames
+            .get(&(w, h))
+            .is_some_and(|entry| entry.sig == sig);
+        if held {
             self.skips += 1;
             return None;
         }
@@ -898,10 +912,17 @@ impl Workshop {
             colors: WidgetColors::default(),
         };
         draw_status_bar(&mut dl, bar_rect, &segments, &WidgetColors::default());
-        self.last_frame = Some(surface.data().to_vec());
-        self.last_sig = sig;
-        self.last_dims = (w, h);
+        if !self.frames.contains_key(&(w, h)) && self.frames.len() >= MAX_WINDOWS {
+            self.frames.clear();
+        }
+        self.frames.insert(
+            (w, h),
+            FrameEntry {
+                sig,
+                data: surface.data().to_vec(),
+            },
+        );
         self.renders += 1;
-        self.last_frame.as_deref()
+        self.frames.get(&(w, h)).map(|e| e.data.as_slice())
     }
 }
