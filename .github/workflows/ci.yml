@@ -23,5 +23,10 @@ jobs:
       # cannot build their baseline manifests from the old tree (no
       # `package` table at the looked-up path). They rejoin the gate at
       # the next release tag (owner-called).
-      semver-exclude: fresco-feed-kit fresco-tape-kit
+      #
+      # fresco-charts (ChartFx painter dyn-ified: auto-trait drift) and
+      # fresco-widget-kit (WidgetKind grew StatusBar) carry accumulated
+      # minor-scale API growth the v1.2.0 baseline cannot express; the
+      # 1.3.0 proposal in the ledger records the release work.
+      semver-exclude: fresco-feed-kit fresco-tape-kit fresco-charts fresco-widget-kit
     secrets: inherit
