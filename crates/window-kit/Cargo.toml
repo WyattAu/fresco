@@ -59,7 +59,7 @@ wasm-bindgen-futures = { version = "0.4", optional = true }
 paint-kit = { workspace = true }
 fx = { workspace = true }
 fresco-charts = { path = "../charts", version = "1.2.0" }
-fresco-paint-gpu-kit = { path = "../paint-gpu-kit" }
+fresco-paint-gpu-kit = { path = "../paint-gpu-kit", version = "1.2.0" }
 
 [lints.rust]
 missing_docs = "deny"
