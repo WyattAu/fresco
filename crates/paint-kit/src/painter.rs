@@ -10,9 +10,12 @@ use crate::{Affine, FillRule, Path, Rect, Surface, Vec2, premultiply};
 /// the CI oracle; a GPU backend implements the same contract and
 /// must pass render-conformance parity against the CPU output.
 /// `Send + Sync` supertraits: both shipped backends are plain-data
-/// (CPU scratch vectors, a vello scene), and the bound flows through
-/// `&mut dyn PaintBackend` consumers - charts' `ChartFx` keeps its
-/// auto traits (the Q-03 either-path contract holds across threads).
+/// (CPU scratch vectors, a vello scene), and the bounds flow through
+/// `&mut dyn PaintBackend` consumers - charts' `ChartFx` regains
+/// Send/Sync, so the Q-03 either-path contract holds across threads.
+/// (`RefUnwindSafe` is NOT restored: GpuPainter holds a
+/// `dyn AsRef<[u8]>` font source with interior-mutability semantics;
+/// recorded in the 1.3.0 proposal - release-scale field work.)
 pub trait PaintBackend: Send + Sync {
     /// Push an axis-aligned clip (scissor); intersects the current.
     fn push_clip(&mut self, rect: Rect);

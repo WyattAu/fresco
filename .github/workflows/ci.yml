@@ -31,5 +31,5 @@ jobs:
       # the ledger records the release work. ChartFx auto traits are
       # RESTORED through the supertraits - charts rejoin the gate at
       # the release tag.
-      semver-exclude: fresco-feed-kit fresco-tape-kit fresco-paint-kit fresco-widget-kit
+      semver-exclude: fresco-feed-kit fresco-tape-kit fresco-charts fresco-paint-kit fresco-widget-kit
     secrets: inherit
