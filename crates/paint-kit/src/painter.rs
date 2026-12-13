@@ -9,7 +9,11 @@ use crate::{Affine, FillRule, Path, Rect, Surface, Vec2, premultiply};
 /// exact-coverage CPU raster) is the reference implementation and
 /// the CI oracle; a GPU backend implements the same contract and
 /// must pass render-conformance parity against the CPU output.
-pub trait PaintBackend {
+/// `Send + Sync` supertraits: both shipped backends are plain-data
+/// (CPU scratch vectors, a vello scene), and the bound flows through
+/// `&mut dyn PaintBackend` consumers - charts' `ChartFx` keeps its
+/// auto traits (the Q-03 either-path contract holds across threads).
+pub trait PaintBackend: Send + Sync {
     /// Push an axis-aligned clip (scissor); intersects the current.
     fn push_clip(&mut self, rect: Rect);
 
