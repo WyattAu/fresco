@@ -395,7 +395,11 @@ impl GpuPresent {
     /// [`GpuPresentError::NoDevice`] when no adapter yields a device;
     /// [`GpuPresentError::Surface`] when the window surface cannot be
     /// created or configured.
-    #[cfg(not(target_arch = "wasm32"))]
+    // The window constructor needs winit, which the `web` feature
+    // omits: gate on gpu-present (winit's carrier) rather than
+    // wasm32 alone (the web feature + native target previously
+    // failed to compile here).
+    #[cfg(all(not(target_arch = "wasm32"), feature = "gpu-present"))]
     pub fn for_window(
         window: std::sync::Arc<winit::window::Window>,
     ) -> Result<Self, GpuPresentError> {

@@ -1405,9 +1405,14 @@ dependencies = [
 name = "fresco-webdemo"
 version = "1.2.0"
 dependencies = [
+ "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-widget-kit",
+ "fresco-window-kit",
  "ui-text-edit",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

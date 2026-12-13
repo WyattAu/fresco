@@ -144,3 +144,6 @@ mod tests {
         assert_eq!(fnv1a(&frame), key, "frame bytes match the key");
     }
 }
+
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+pub mod webgpu;
