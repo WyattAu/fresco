@@ -4,7 +4,21 @@
 //! expectation must fail LOUDLY with the check named.
 
 use serde_json::{Value, json};
-use std::path::Path;
+
+/// The corpus artifacts, compiled in: runtime file reads flap on the
+/// dev tree (the recorded btrfs invisible-window lesson), and the
+/// corpus must be immune.
+const SCENARIOS: [(&str, &str); 3] = [
+    ("ticket-flow", include_str!("../scenarios/ticket-flow.json")),
+    (
+        "replay-scrub",
+        include_str!("../scenarios/replay-scrub.json"),
+    ),
+    (
+        "dock-arrange",
+        include_str!("../scenarios/dock-arrange.json"),
+    ),
+];
 
 fn call(name: &str, args: &Value) -> Value {
     let res = fresco_mcp::call_tool(name, args);
@@ -12,26 +26,18 @@ fn call(name: &str, args: &Value) -> Value {
     res.unwrap_or(Value::Null)
 }
 
-/// Run one scenario file through the tool (the agent path). The
-/// corpus lives beside the crate, resolved at compile time.
-fn run_scenario_file(name: &str) -> Value {
-    let path = format!("{}/scenarios/{name}.json", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| format!("read {path}: {e}"));
-    let script: Value = serde_json::from_str(&text)
-        .unwrap_or_else(|e| format!("parse {path}: {e}"))
-        .into();
-    call("workshop_scenario", &script)
+fn call_scenario(script: &Value, label: &str) -> Value {
+    let res = fresco_mcp::call_tool("workshop_scenario", script);
+    assert!(res.is_ok(), "scenario {label} must run: {res:?}");
+    res.unwrap_or(Value::Null)
 }
 
 #[test]
 fn the_corpus_scenarios_verify() {
-    for name in ["ticket-flow", "replay-scrub", "dock-arrange"] {
-        let path = format!("{}/scenarios/{name}.json", env!("CARGO_MANIFEST_DIR"));
-        assert!(
-            Path::new(&path).exists(),
-            "the corpus artifact {path} must exist"
-        );
-        let report = run_scenario_file(name);
+    for (name, text) in SCENARIOS {
+        let script: Value =
+            serde_json::from_str(text).unwrap_or_else(|e| json!({"parse_error": e.to_string()}));
+        let report = call_scenario(&script, name);
         assert_eq!(
             report.get("pass").and_then(Value::as_bool),
             Some(true),
