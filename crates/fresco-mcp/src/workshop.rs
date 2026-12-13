@@ -152,6 +152,63 @@ fn ticket_key(name: &str) -> Option<widget_kit::form::TicketKey> {
 /// workshop and report the final state + frame hash. Actions run in
 /// list order: {"op":"tick","n":5} | {"op":"cursor","n":42} |
 /// {"op":"key","key":"5"} | {"op":"split","which":"rail","ratio":0.8}.
+/// Apply one action to the workshop (the M-01/M-02 driver step).
+fn apply_action(ws: &mut Workshop, i: usize, action: &Value) -> Result<(), String> {
+    let op = action
+        .get("op")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("action {i}: op must be a string"))?;
+    match op {
+        "tick" => {
+            let n = as_usize_arg(action, "n")?;
+            ws.tick_n(n);
+            Ok(())
+        }
+        "cursor" => {
+            let n = as_usize_arg(action, "n")?;
+            ws.set_cursor(n);
+            Ok(())
+        }
+        "key" => {
+            let key = action
+                .get("key")
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("action {i}: key must be a string"))?;
+            let tk =
+                ticket_key(key).ok_or_else(|| format!("action {i}: unknown ticket key {key:?}"))?;
+            let _ = ws.handle_ticket_key(tk);
+            Ok(())
+        }
+        "split" => {
+            let which = action
+                .get("which")
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("action {i}: which must be a string"))?;
+            let ratio = action
+                .get("ratio")
+                .and_then(Value::as_f64)
+                .ok_or_else(|| format!("action {i}: ratio must be a number"))?;
+            let split = match which {
+                "left_row" => Split::LeftRow,
+                "mid_row" => Split::MidRow,
+                "rail" => Split::RailRow,
+                "columns" => Split::Columns,
+                "mid_right" => Split::MidRight,
+                other => {
+                    return Err(format!("action {i}: unknown split {other:?}"));
+                }
+            };
+            ws.set_split(split, ratio);
+            Ok(())
+        }
+        other => Err(format!("action {i}: unknown op {other:?}")),
+    }
+}
+
+/// `workshop_interact`: apply an action sequence to a fresh
+/// workshop and report the final state + frame hash. Actions run in
+/// list order: {"op":"tick","n":5} | {"op":"cursor","n":42} |
+/// {"op":"key","key":"5"} | {"op":"split","which":"rail","ratio":0.8}.
 pub fn workshop_interact(args: &Value) -> Result<Value, String> {
     let seed = as_u64(args, "seed")?;
     let actions = args
@@ -165,57 +222,70 @@ pub fn workshop_interact(args: &Value) -> Result<Value, String> {
     let wf = u32::try_from(width).map_err(|_| "width overflows u32")?;
     let hf = u32::try_from(height).map_err(|_| "height overflows u32")?;
     for (i, action) in actions.iter().enumerate() {
-        let op = action
-            .get("op")
-            .and_then(Value::as_str)
-            .ok_or_else(|| format!("action {i}: op must be a string"))?;
-        match op {
-            "tick" => {
-                let n = as_usize_arg(action, "n")?;
-                ws.tick_n(n);
-            }
-            "cursor" => {
-                let n = as_usize_arg(action, "n")?;
-                ws.set_cursor(n);
-            }
-            "key" => {
-                let key = action
-                    .get("key")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| format!("action {i}: key must be a string"))?;
-                let tk = ticket_key(key)
-                    .ok_or_else(|| format!("action {i}: unknown ticket key {key:?}"))?;
-                let _ = ws.handle_ticket_key(tk);
-            }
-            "split" => {
-                let which = action
-                    .get("which")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| format!("action {i}: which must be a string"))?;
-                let ratio = action
-                    .get("ratio")
-                    .and_then(Value::as_f64)
-                    .ok_or_else(|| format!("action {i}: ratio must be a number"))?;
-                let split = match which {
-                    "left_row" => Split::LeftRow,
-                    "mid_row" => Split::MidRow,
-                    "rail" => Split::RailRow,
-                    "columns" => Split::Columns,
-                    "mid_right" => Split::MidRight,
-                    other => {
-                        return Err(format!("action {i}: unknown split {other:?}"));
-                    }
-                };
-                ws.set_split(split, ratio);
-            }
-            other => return Err(format!("action {i}: unknown op {other:?}")),
-        }
+        apply_action(&mut ws, i, action)?;
     }
     let frame_hash = ws.render(wf, hf).map(frame_hash);
     Ok(json!({
         "state": state_summary(&ws),
         "frame_fnv": frame_hash.map(|h| format!("{h:#018x}")),
         "dock": ws.dock_save(),
+    }))
+}
+
+/// `workshop_scenario`: the M-02 scenario runner. A scenario script
+/// is a corpus artifact: {name, seed, steps, assert} where steps are
+/// interact actions and assert pins the verification (frame hash,
+/// orders, cursor, sessions). Scenario in, verification out - the
+/// agent-runnable form of the determinism identity.
+pub fn workshop_scenario(args: &Value) -> Result<Value, String> {
+    let seed = as_u64(args, "seed")?;
+    let steps = args
+        .get("steps")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "steps must be an array".to_string())?;
+    let width = opt_usize(args, "width")?.unwrap_or(640);
+    let height = opt_usize(args, "height")?.unwrap_or(400);
+    let expectations = args.get("assert").unwrap_or(&Value::Null);
+    let mut ws =
+        Workshop::with_instruments(INSTRUMENTS.iter().map(|s| (*s).to_string()).collect(), seed);
+    let wf = u32::try_from(width).map_err(|_| "width overflows u32")?;
+    let hf = u32::try_from(height).map_err(|_| "height overflows u32")?;
+    for (i, step) in steps.iter().enumerate() {
+        apply_action(&mut ws, i, step)?;
+    }
+    let frame_fnv = ws
+        .render(wf, hf)
+        .map(|b| format!("{:#018x}", frame_hash(b)));
+    let snap = ws.ops_snapshot();
+    let summary = state_summary(&ws);
+    // The verification checks: each named expectation is compared
+    // against the landed state; failures are reported, never silent.
+    let mut checks: Vec<Value> = Vec::new();
+    let mut all_pass = true;
+    let mut check = |name: &str, expected: &Value, got: Value| {
+        let pass = expected == &got;
+        all_pass &= pass;
+        checks.push(json!({"check": name, "expected": expected, "got": got, "pass": pass}));
+    };
+    if let Some(exp) = expectations.get("frame_fnv") {
+        let got = frame_fnv.clone().map(Value::String).unwrap_or(Value::Null);
+        check("frame_fnv", exp, got);
+    }
+    for (name, got) in [
+        ("orders", json!(snap.orders)),
+        ("cursor", json!(snap.cursor)),
+        ("sessions", json!(snap.sessions)),
+        ("panels", json!(snap.panels)),
+    ] {
+        if let Some(exp) = expectations.get(name) {
+            check(name, exp, got);
+        }
+    }
+    Ok(json!({
+        "pass": all_pass,
+        "checks": checks,
+        "frame_fnv": frame_fnv,
+        "state": summary,
     }))
 }
 

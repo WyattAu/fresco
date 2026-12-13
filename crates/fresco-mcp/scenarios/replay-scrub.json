@@ -1,0 +1,9 @@
+{
+  "name": "replay-scrub",
+  "seed": 12,
+  "steps": [
+    {"op": "tick", "n": 12},
+    {"op": "cursor", "n": 137}
+  ],
+  "assert": {"cursor": 137, "sessions": 13}
+}

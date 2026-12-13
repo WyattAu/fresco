@@ -1,0 +1,9 @@
+{
+  "name": "dock-arrange",
+  "seed": 3,
+  "steps": [
+    {"op": "split", "which": "rail", "ratio": 0.8},
+    {"op": "split", "which": "columns", "ratio": 0.4}
+  ],
+  "assert": {"panels": 6}
+}

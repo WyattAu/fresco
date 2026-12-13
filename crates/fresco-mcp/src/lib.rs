@@ -24,6 +24,8 @@
 //!   quant-first).
 //! - `workshop_ops`: the M-03 live ops console - workshop health
 //!   plus the rendered ops strip's hash.
+//! - `workshop_scenario`: the M-02 scenario runner - a scripted
+//!   sequence plus assertions, the agent-runnable corpus artifact.
 
 use serde_json::{Value, json};
 use std::hint::black_box;
@@ -54,6 +56,11 @@ pub fn tool_catalog() -> Vec<Value> {
             "name": "workshop_interact",
             "description": "Drive the workshop with an ordered action list (tick / cursor / ticket key / splitter move) and report the final state, frame hash, and dock serialization. Stateless: the full sequence in one call.",
             "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"actions":{"type":"array"},"width":{"type":"integer"},"height":{"type":"integer"}},"required":["seed","actions"]}
+        }),
+        json!({
+            "name": "workshop_scenario",
+            "description": "The M-02 scenario runner: run a scripted workshop sequence (steps = interact actions) and verify its assertions (frame_fnv, orders, cursor, sessions, panels). pass=true is the verification; failures are named per check.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"steps":{"type":"array"},"assert":{"type":"object"},"width":{"type":"integer"},"height":{"type":"integer"}},"required":["seed","steps"]}
         }),
         json!({
             "name": "workshop_ops",
@@ -422,6 +429,7 @@ pub fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "workshop_interact" => workshop::workshop_interact(args),
         "workshop_verify" => workshop::workshop_verify(args),
         "workshop_ops" => workshop::workshop_ops(args),
+        "workshop_scenario" => workshop::workshop_scenario(args),
         other => Err(format!("unknown tool '{other}'")),
     }
 }

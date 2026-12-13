@@ -1,0 +1,15 @@
+{
+  "name": "ticket-flow",
+  "seed": 9,
+  "steps": [
+    {"op": "tick", "n": 4},
+    {"op": "key", "key": "1"},
+    {"op": "key", "key": "0"},
+    {"op": "key", "key": "next_field"},
+    {"op": "key", "key": "5"},
+    {"op": "key", "key": "0"},
+    {"op": "key", "key": "0"},
+    {"op": "key", "key": "submit"}
+  ],
+  "assert": {"orders": 1, "cursor": 0}
+}
