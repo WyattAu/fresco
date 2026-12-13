@@ -17,6 +17,11 @@
 //! - `bench_baselines`: the pinned iai instruction baselines.
 //! - `verify_tests`: run `cargo test -p <package>` with a timeout,
 //!   return the bounded tail (the corpus verification).
+//! - `workshop_screenshot` / `workshop_query` / `workshop_interact` /
+//!   `workshop_verify`: the quant workshop drivable and verifiable
+//!   by agents (M-01) - stateless by determinism, the same input
+//!   sequence in, the same hash and state out (fresco-mcp v2 scope,
+//!   quant-first).
 
 use serde_json::{Value, json};
 use std::hint::black_box;
@@ -27,10 +32,32 @@ pub const PROTOCOL_VERSION: &str = "2024-11-05";
 /// The server version (the workspace release line).
 pub const SERVER_VERSION: &str = "1.0.0";
 
+pub mod workshop;
+
 /// The tool catalog: (name, description, input schema).
 #[must_use]
 pub fn tool_catalog() -> Vec<Value> {
     vec![
+        json!({
+            "name": "workshop_screenshot",
+            "description": "Render the quant workshop at an input sequence (seed, ticks, cursor) and return the frame FNV hash - the screenshot oracle. Optional BMP dump via 'out'. Stateless: the same sequence always hashes identically.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"ticks":{"type":"integer"},"cursor":{"type":"integer"},"width":{"type":"integer"},"height":{"type":"integer"},"out":{"type":"string"}},"required":["seed","ticks"]}
+        }),
+        json!({
+            "name": "workshop_query",
+            "description": "Query the workshop panel state at an input sequence: monitor rows (per-strategy equity/position/fills), orders, sessions, cursor, feed ticks. Bounded output, no pixels.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"ticks":{"type":"integer"}},"required":["seed","ticks"]}
+        }),
+        json!({
+            "name": "workshop_interact",
+            "description": "Drive the workshop with an ordered action list (tick / cursor / ticket key / splitter move) and report the final state, frame hash, and dock serialization. Stateless: the full sequence in one call.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"actions":{"type":"array"},"width":{"type":"integer"},"height":{"type":"integer"}},"required":["seed","actions"]}
+        }),
+        json!({
+            "name": "workshop_verify",
+            "description": "Corpus verification: rebuild the workshop frame at the input sequence and compare its FNV hash against the recorded expectation. matches=true is the verification.",
+            "inputSchema": {"type":"object","properties":{"seed":{"type":"integer"},"ticks":{"type":"integer"},"cursor":{"type":"integer"},"expected":{"type":"string"}},"required":["seed","ticks","expected"]}
+        }),
         json!({
             "name": "render_rects",
             "description": "Render a list of rects onto a fresh surface and write a BMP. Returns the path, the FNV-1a hash of the RGBA pixels (the determinism contract), and the size. Args: width, height, rects [{x,y,w,h,color:[r,g,b,a]}], out (path).",
@@ -383,6 +410,10 @@ pub fn call_tool(name: &str, args: &Value) -> Result<Value, String> {
         "list_crates" => Ok(list_crates()),
         "bench_baselines" => Ok(bench_baselines()),
         "verify_tests" => verify_tests(args),
+        "workshop_screenshot" => workshop::workshop_screenshot(args),
+        "workshop_query" => workshop::workshop_query(args),
+        "workshop_interact" => workshop::workshop_interact(args),
+        "workshop_verify" => workshop::workshop_verify(args),
         other => Err(format!("unknown tool '{other}'")),
     }
 }

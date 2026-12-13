@@ -35,10 +35,18 @@ fn ping_and_tools_list() {
         .as_array()
         .cloned()
         .unwrap_or_default();
-    assert_eq!(tools.len(), 6, "the six-tool catalog");
+    assert_eq!(
+        tools.len(),
+        10,
+        "the ten-tool catalog (v1 six + the M-01 workshop four)"
+    );
     let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert!(names.contains(&"render_rects"));
     assert!(names.contains(&"parity_compare"));
+    assert!(names.contains(&"workshop_screenshot"));
+    assert!(names.contains(&"workshop_query"));
+    assert!(names.contains(&"workshop_interact"));
+    assert!(names.contains(&"workshop_verify"));
 }
 
 #[test]

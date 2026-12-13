@@ -1297,6 +1297,7 @@ dependencies = [
  "fleet-dash",
  "fresco-paint-kit",
  "fresco-text-kit",
+ "fresco-widget-kit",
  "render-conformance",
  "serde_json",
 ]

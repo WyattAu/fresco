@@ -530,6 +530,12 @@ impl Workshop {
         correlation_matrix(&samples)
     }
 
+    /// Feed ticks so far (the blotter's update counter).
+    #[must_use]
+    pub fn feed_ticks(&self) -> u64 {
+        self.feed.ticks()
+    }
+
     /// Sessions per streaming strategy (grows one per workshop tick).
     #[must_use]
     pub fn strategy_sessions(&self) -> usize {
