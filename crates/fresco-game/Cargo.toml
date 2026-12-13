@@ -11,6 +11,10 @@ description = "Phase B game demo for the fresco UI engine: ecs-kit entities + ph
 crate-type = ["cdylib", "rlib"]
 
 [features]
+# Dev evidence tooling (never shipped): boot straight into the game
+# state, so on-device pacing captures do not depend on injected
+# touch (adb injection does not reach winit NativeActivity apps).
+boot-game = []
 android-entry = []
 
 [dependencies]

@@ -78,8 +78,16 @@ struct GameApp {
 
 impl Default for GameApp {
     fn default() -> Self {
+        // The boot-game dev feature skips the menu so on-device
+        // pacing captures do not depend on injected touch (adb
+        // injection does not reach winit NativeActivity apps).
+        let state = if cfg!(feature = "boot-game") {
+            AppState::Game
+        } else {
+            AppState::Menu
+        };
         Self {
-            state: AppState::Menu,
+            state,
             menu: MenuScreen::new(),
             window: None,
             context: None,
