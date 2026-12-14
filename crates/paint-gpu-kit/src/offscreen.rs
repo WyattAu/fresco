@@ -251,6 +251,26 @@ impl OffscreenGpu {
         }
         Ok(())
     }
+
+    /// Render with the fleet-dash scene-path convention: the
+    /// workshop background color under Area AA.
+    ///
+    /// # Errors
+    /// Returns [`GpuRenderError`] on texture creation, render, or
+    /// readback failure.
+    pub fn render_to_surface_default(
+        &mut self,
+        scene: &Scene,
+        surface: &mut Surface,
+        bg: [u8; 4],
+    ) -> Result<(), GpuRenderError> {
+        self.render_to_surface(
+            scene,
+            surface,
+            vello::peniko::Color::from_rgba8(bg[0], bg[1], bg[2], bg[3]),
+            vello::AaConfig::Area,
+        )
+    }
 }
 
 /// Whether the host can create a GPU device (probe-gates the

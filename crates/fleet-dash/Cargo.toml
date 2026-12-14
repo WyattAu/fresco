@@ -37,6 +37,11 @@ window-kit = { workspace = true, features = ["winit"] }
 winit = "0.30"
 
 [features]
+# The workshop charts on the GPU scene path (S2): chart panels
+# record into vello scenes rendered offscreen, then copy into the
+# CPU frame (text/widgets stay CPU until the glyph-atlas
+# increment). Off by default; the bin arms it with FRESCO_GPU=1.
+gpu = ["dep:fresco-paint-gpu-kit"]
 # Browser present (wasm32): the dashboard frame on a WebGPU canvas.
 web = [
     "dep:fresco-paint-gpu-kit",

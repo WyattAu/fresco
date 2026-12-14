@@ -430,6 +430,15 @@ pub struct Workshop {
     /// A-01: the dock tree driving the panel geometry (the saved
     /// layout is a corpus artifact).
     dock: Dock,
+    /// S2: the GPU scene path (the `gpu` feature). `None` until
+    /// armed and probed; chart panels record into vello scenes
+    /// rendered offscreen, then copy into the CPU frame.
+    #[cfg(feature = "gpu")]
+    charts: Option<fresco_paint_gpu_kit::OffscreenGpu>,
+    #[cfg(feature = "gpu")]
+    charts_armed: bool,
+    #[cfg(feature = "gpu")]
+    charts_probed: bool,
     cursor: usize,
     /// A-02: per-window frame caches - each presenter (dims) holds
     /// its own last frame and signature, so N windows present one
@@ -483,6 +492,12 @@ impl Workshop {
             }),
             strategies,
             dock: default_dock(),
+            #[cfg(feature = "gpu")]
+            charts: None,
+            #[cfg(feature = "gpu")]
+            charts_armed: false,
+            #[cfg(feature = "gpu")]
+            charts_probed: false,
             ticket: OrderTicket::new("BTC"),
             orders: Vec::new(),
             cursor: 0,
@@ -764,12 +779,32 @@ impl Workshop {
             );
             let _ = name;
         }
-        // Replay chart at the cursor.
+        // Replay chart at the cursor. The scene path when the GPU
+        // panel path is armed: the chart records into a vello scene
+        // rendered offscreen, then copies into the frame.
         let frame = replay(&self.tape, self.cursor);
+        let replay_local =
+            Rect::from_size(Vec2::ZERO, Vec2::new(replay_r.width(), replay_r.height()));
         {
-            let mut fx = ChartFx::new(surface, painter, 0.0);
-            let equity = fresco_charts::EquityChart::new(frame.equity.clone());
-            equity.draw(&mut fx, replay_r);
+            #[cfg(feature = "gpu")]
+            let via_gpu = self.chart_via_gpu(
+                u32::try_from(replay_r.width() as u64).unwrap_or(1),
+                u32::try_from(replay_r.height() as u64).unwrap_or(1),
+                replay_r.x0,
+                replay_r.y0,
+                surface,
+                |fx| {
+                    Self::panel_backdrop(fx, replay_local);
+                    fresco_charts::EquityChart::new(frame.equity.clone()).draw(fx, replay_local);
+                },
+            );
+            #[cfg(not(feature = "gpu"))]
+            let via_gpu = false;
+            if !via_gpu {
+                let mut fx = ChartFx::new(surface, painter, 0.0);
+                let equity = fresco_charts::EquityChart::new(frame.equity.clone());
+                equity.draw(&mut fx, replay_r);
+            }
         }
         // Depth ladder from the tape's last bars (the live book proxy).
         let ladder_levels: Vec<fresco_charts::DepthLevel> = self
@@ -785,9 +820,27 @@ impl Workshop {
             })
             .collect();
         let ladder = fresco_charts::DepthLadder::new(ladder_levels);
+        let ladder_local =
+            Rect::from_size(Vec2::ZERO, Vec2::new(ladder_r.width(), ladder_r.height()));
         {
-            let mut fx = ChartFx::new(surface, painter, 0.0);
-            ladder.draw(&mut fx, ladder_r);
+            #[cfg(feature = "gpu")]
+            let via_gpu = self.chart_via_gpu(
+                u32::try_from(ladder_r.width() as u64).unwrap_or(1),
+                u32::try_from(ladder_r.height() as u64).unwrap_or(1),
+                ladder_r.x0,
+                ladder_r.y0,
+                surface,
+                |fx| {
+                    Self::panel_backdrop(fx, ladder_local);
+                    ladder.draw(fx, ladder_local);
+                },
+            );
+            #[cfg(not(feature = "gpu"))]
+            let via_gpu = false;
+            if !via_gpu {
+                let mut fx = ChartFx::new(surface, painter, 0.0);
+                ladder.draw(&mut fx, ladder_r);
+            }
         }
         // Blotter table (windowed).
         {
@@ -814,20 +867,54 @@ impl Workshop {
         // live strategies - it streams with the ticks.
         let matrix = self.correlation();
         let heat = fresco_charts::Heatmap::new(matrix);
+        // The CPU path insets the heatmap 2px on the right and
+        // bottom; the scene path mirrors the exact inset so the
+        // cells land on the same pixels.
+        let heat_w = (heat_r.width() - 2.0).max(1.0);
+        let heat_h = (heat_r.height() - title_h - 2.0).max(1.0);
         {
-            let mut fx = ChartFx::new(surface, painter, 0.0);
-            heat.draw_diverging(
-                &mut fx,
-                Rect {
-                    x0: heat_r.x0,
-                    y0: heat_r.y0 + title_h,
-                    x1: heat_r.x1 - 2.0,
-                    y1: heat_r.y1 - 2.0,
+            #[cfg(feature = "gpu")]
+            let via_gpu = self.chart_via_gpu(
+                u32::try_from(heat_w as u64).unwrap_or(1),
+                u32::try_from(heat_h as u64).unwrap_or(1),
+                heat_r.x0,
+                heat_r.y0 + title_h,
+                surface,
+                |fx| {
+                    // The inset region only: the CPU title strip above
+                    // stays untouched, and the chart composites over
+                    // the panel background - exactly the CPU layering.
+                    fx.painter.fill_rect(
+                        fx.surface,
+                        Rect::from_size(Vec2::ZERO, Vec2::new(heat_w, heat_h)),
+                        &Paint::from(Solid::new([16, 18, 24, 255])),
+                    );
+                    heat.draw_diverging(
+                        fx,
+                        Rect::from_size(Vec2::ZERO, Vec2::new(heat_w, heat_h)),
+                        [60, 110, 220, 255],
+                        [34, 38, 46, 255],
+                        [220, 90, 70, 255],
+                    );
                 },
-                [60, 110, 220, 255],
-                [34, 38, 46, 255],
-                [220, 90, 70, 255],
             );
+            #[cfg(not(feature = "gpu"))]
+            let via_gpu = false;
+            if !via_gpu {
+                let mut fx = ChartFx::new(surface, painter, 0.0);
+                heat.draw_diverging(
+                    &mut fx,
+                    Rect {
+                        x0: heat_r.x0,
+                        y0: heat_r.y0 + title_h,
+                        x1: heat_r.x1 - 2.0,
+                        y1: heat_r.y1 - 2.0,
+                    },
+                    [60, 110, 220, 255],
+                    [34, 38, 46, 255],
+                    [220, 90, 70, 255],
+                );
+            }
         }
         // The order ticket (D-03): the right rail, top 60 percent.
         {
@@ -923,6 +1010,120 @@ impl Workshop {
             colors: WidgetColors::default(),
         };
         draw_status_bar(&mut dl, bar_rect, &segments, &WidgetColors::default());
+    }
+
+    /// Arm the chart panels for the GPU scene path (the `gpu`
+    /// feature). The device probes lazily on the first armed paint;
+    /// without an adapter the panels fall back to the CPU raster.
+    #[cfg(feature = "gpu")]
+    pub fn arm_gpu(&mut self) {
+        self.charts_armed = true;
+    }
+
+    /// Render `draw` (a chart in panel-local coordinates) through
+    /// the GPU scene path and copy the result into `surface` at
+    /// (px, py). Returns false when the scene path is not armed or
+    /// the device is unavailable - the caller falls back to the CPU
+    /// raster.
+    #[cfg(feature = "gpu")]
+    fn chart_via_gpu(
+        &mut self,
+        pw: u32,
+        ph: u32,
+        px: f64,
+        py: f64,
+        surface: &mut Surface,
+        draw: impl FnOnce(&mut ChartFx),
+    ) -> bool {
+        if !self.charts_armed {
+            return false;
+        }
+        if !self.charts_probed {
+            self.charts_probed = true;
+            self.charts = fresco_paint_gpu_kit::OffscreenGpu::new().ok();
+        }
+        let Some(gpu) = self.charts.as_mut() else {
+            return false;
+        };
+        let mut rec = fresco_paint_gpu_kit::GpuPainter::new(0.25);
+        let mut scratch = Surface::new(pw as usize, ph as usize).unwrap_or_default();
+        {
+            let mut fx = ChartFx::new(&mut scratch, &mut rec, 0.0);
+            draw(&mut fx);
+        }
+        gpu.render_to_surface_default(rec.scene(), &mut scratch, [20, 22, 30, 255])
+            .is_ok()
+            && {
+                Self::blit_panel(&scratch, surface, px, py);
+                true
+            }
+    }
+
+    /// The panel backdrop beneath a scene-path chart: the frame
+    /// background plus the two title-strip fills, recorded at panel-
+    /// local coordinates so the offscreen render reproduces exactly
+    /// what the CPU composition paints beneath the chart.
+    fn panel_backdrop(fx: &mut ChartFx, panel: Rect) {
+        fx.painter.fill_rect(
+            fx.surface,
+            Rect::from_size(Vec2::ZERO, Vec2::new(panel.width(), panel.height())),
+            &Paint::from(Solid::new([16, 18, 24, 255])),
+        );
+        fx.painter.fill_rect(
+            fx.surface,
+            Rect::from_size(Vec2::ZERO, Vec2::new(panel.width(), 16.0)),
+            &Paint::from(Solid::new([40, 44, 54, 255])),
+        );
+        fx.painter.fill_rect(
+            fx.surface,
+            Rect::from_size(Vec2::new(3.0, 3.0), Vec2::new(panel.width() - 6.0, 10.0)),
+            &Paint::from(Solid::new([200, 204, 214, 255])),
+        );
+    }
+
+    /// Copy `src`'s pixels into `dst` at (px, py), clamped to both
+    /// surfaces' bounds. Row-major RGBA8, deterministic memcpy.
+    fn blit_panel(src: &Surface, dst: &mut Surface, px: f64, py: f64) {
+        let (sw, sh) = {
+            let r = src.rect();
+            (
+                usize::try_from(r.width() as u64).unwrap_or(0),
+                usize::try_from(r.height() as u64).unwrap_or(0),
+            )
+        };
+        let (dw, dh) = {
+            let r = dst.rect();
+            (
+                usize::try_from(r.width() as u64).unwrap_or(0),
+                usize::try_from(r.height() as u64).unwrap_or(0),
+            )
+        };
+        let x0 = usize::try_from(px as i64).unwrap_or(0);
+        let y0 = usize::try_from(py as i64).unwrap_or(0);
+        if sw == 0 || sh == 0 {
+            return;
+        }
+        let sdata = src.data();
+        let ddata = dst.data_mut();
+        let src_stride = sw * 4;
+        let dst_stride = dw * 4;
+        for row in 0..sh {
+            let dy = y0 + row;
+            if dy >= dh {
+                break;
+            }
+            for col in 0..sw {
+                let dx = x0 + col;
+                if dx >= dw {
+                    break;
+                }
+                let si = row * src_stride + col * 4;
+                let di = dy * dst_stride + dx * 4;
+                if let (Some(s), Some(d)) = (sdata.get(si..si + 4), ddata.get_mut(di..di + 4)) {
+                    d.copy_from_slice(s);
+                }
+            }
+        }
     }
 
     /// The CPU path: paint the composed workspace into a fresh
