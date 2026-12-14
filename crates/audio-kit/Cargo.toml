@@ -17,7 +17,7 @@ name = "audio_kit"
 [dependencies]
 
 [dependencies.cpal]
-version = "0.15"
+version = "0.18"
 optional = true
 default-features = false
 
