@@ -34,10 +34,13 @@ fn the_gpu_armed_composition_matches_the_cpu_raster_per_region() {
     let (mut cpu, mut gpu) = framed();
     let cframe = cpu.render(W, H);
     let gframe = gpu.render(W, H);
-    let (Some(cbytes), Some(gbytes)) = (cframe, gframe) else {
-        panic!("both workshops must produce frames");
-    };
-    let stride = usize::try_from(W).unwrap_or(0) as usize * 4;
+    assert!(
+        cframe.is_some() && gframe.is_some(),
+        "both workshops must produce frames"
+    );
+    let cbytes = cframe.unwrap_or_default();
+    let gbytes = gframe.unwrap_or_default();
+    let stride = usize::try_from(W).unwrap_or(0) * 4;
     let read = |bytes: &[u8], x: usize, y: usize| -> [u8; 4] {
         let at = y * stride + x * 4;
         let mut px = [0_u8; 4];
