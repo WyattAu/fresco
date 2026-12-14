@@ -10,7 +10,7 @@
 //! skip on hosts without a GPU adapter.
 
 use paint_kit::painter::PaintBackend;
-use paint_kit::{Affine, FillRule, Image, Paint, Path, Rect, Surface, Vec2};
+use paint_kit::{Affine, FillRule, Image, Paint, Path, Rect, Surface, Vec2, premultiply};
 use path_kit::Poly;
 use vello::Scene;
 
@@ -219,21 +219,79 @@ impl PaintBackend for GpuPainter {
         sigma: f64,
         color: [u8; 4],
     ) {
-        // GP-2.1 scope: shadows are approximated as a tinted round
-        // rect fill (no gaussian blur yet); parity for shadows lands
-        // with GP-5 (effects).
+        // S2: the shadow records as an onion stack of expanding round
+        // rects. The CPU reference evaluates exp(-d²/2σ²) per pixel
+        // from the rounded-rect SDF; vello 0.12 has no per-element
+        // blur, so the falloff decomposes into BANDS constant-alpha
+        // rings drawn OUTSIDE-IN (the inner - higher alpha - fills
+        // over-composite over the outer remnants). The per-ring alpha
+        // solves the onion equation a_k = 1 - t_k / Π_{j>k}(1-a_j),
+        // with t_k the CPU reference alpha at the band's midpoint
+        // distance. Deterministic, no wall clock, no RNG.
         self.ops_recorded += 1;
-        let shape = vello::kurbo::RoundedRect::new(rect.x0, rect.y0, rect.x1, rect.y1, radius);
+        let sigma = sigma.max(0.01);
+        let premul = premultiply(color);
+        let span = 3.0 * sigma;
+        const BANDS: usize = 12;
+        let band_w = span / BANDS as f64;
+
+        // Onion alphas, outermost band first.
+        let mut alphas = [0.0_f64; BANDS];
+        let mut covered = 1.0_f64;
+        for (k, slot) in alphas.iter_mut().enumerate().rev() {
+            let d_mid = f64::from(u16::try_from(k).unwrap_or(u16::MAX)) * band_w + band_w * 0.5;
+            let t = (-d_mid * d_mid / (2.0 * sigma * sigma)).exp();
+            let a = 1.0 - t / (1.0 - covered).max(1e-9);
+            *slot = a.clamp(0.0, 1.0);
+            covered *= 1.0 - *slot;
+        }
+
+        // Straight-alpha ring color for a band alpha: the premul
+        // shadow color un-premultiplied, scaled to the band alpha.
+        let ring = |a: f64| -> vello::peniko::Brush {
+            let alpha = (a * 255.0).round().min(255.0);
+            let scale = if premul[3] == 0 {
+                0.0
+            } else {
+                alpha / f64::from(premul[3])
+            };
+            vello::peniko::Brush::Solid(vello::peniko::Color::from_rgba8(
+                ((f64::from(premul[0]) * scale).round()).min(255.0) as u8,
+                ((f64::from(premul[1]) * scale).round()).min(255.0) as u8,
+                ((f64::from(premul[2]) * scale).round()).min(255.0) as u8,
+                alpha as u8,
+            ))
+        };
+
+        let inflate = |rect: Rect, d: f64, radius: f64| -> vello::kurbo::RoundedRect {
+            let r = (radius + d).min(rect.width().max(rect.height()) * 0.5 + d);
+            vello::kurbo::RoundedRect::new(rect.x0 - d, rect.y0 - d, rect.x1 + d, rect.y1 + d, r)
+        };
+
+        // Outside-in: band BANDS-1 (inflated by span) down to band 0
+        // (inflated by one band).
+        for (k, alpha) in alphas.iter().enumerate().rev() {
+            let d = f64::from(u16::try_from(k + 1).unwrap_or(u16::MAX)) * band_w;
+            self.scene.fill(
+                vello::peniko::Fill::NonZero,
+                vello::kurbo::Affine::IDENTITY,
+                &ring(*alpha),
+                None,
+                &inflate(rect, d, radius),
+            );
+        }
+        // The core: the shadow interior at reference alpha 1.0 (the
+        // CPU clamps d at 0 inside the rect).
         self.scene.fill(
             vello::peniko::Fill::NonZero,
             vello::kurbo::Affine::IDENTITY,
             &vello::peniko::Brush::Solid(vello::peniko::Color::from_rgba8(
-                color[0], color[1], color[2], color[3],
+                premul[0], premul[1], premul[2], premul[3],
             )),
             None,
-            &shape,
+            &inflate(rect, 0.0, radius),
         );
-        let _ = (surface, sigma);
+        let _ = surface;
     }
 
     fn draw_image_region(&mut self, _surface: &mut Surface, image: &Image, src: Rect, dst: Rect) {

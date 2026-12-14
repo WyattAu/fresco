@@ -65,6 +65,9 @@ enum Op {
     GradRadial { x: f64, y: f64, w: f64, h: f64 },
     /// Opaque sweep gradient fill over the rect.
     GradSweep { x: f64, y: f64, w: f64, h: f64 },
+    /// Drop-shadow round rect (sigma 2, radius 12) plus the crisp
+    /// card on top: the parity focuses on the falloff band.
+    Shadow { x: f64, y: f64, w: f64, h: f64 },
     /// Push a rect clip layer.
     PushClip { x: f64, y: f64, w: f64, h: f64 },
     /// Pop the innermost clip layer.
@@ -169,6 +172,30 @@ fn corpus() -> Vec<(&'static str, Vec<Op>)> {
                     y: 52.0,
                     w: 52.0,
                     h: 52.0,
+                },
+            ],
+        ),
+        (
+            "shadows",
+            vec![
+                Op::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 128.0,
+                    h: 128.0,
+                    color: [30, 32, 40, 255],
+                },
+                Op::Shadow {
+                    x: 20.0,
+                    y: 20.0,
+                    w: 64.0,
+                    h: 44.0,
+                },
+                Op::Shadow {
+                    x: 64.0,
+                    y: 68.0,
+                    w: 40.0,
+                    h: 36.0,
                 },
             ],
         ),
@@ -294,6 +321,18 @@ fn apply_cpu(ops: &[Op], surface: &mut Surface) {
                 ));
                 painter.fill_rect(surface, rect(x, y, w, h), &paint);
             }
+            Op::Shadow { x, y, w, h } => {
+                painter.fill_shadow_round_rect(
+                    surface,
+                    rect(x, y, w, h),
+                    12.0,
+                    2.0,
+                    [8, 10, 18, 255],
+                );
+                // The crisp card on top of its own shadow (the caller
+                // chrome convention).
+                painter.fill_round_rect(surface, rect(x, y, w, h), 12.0, &paint([40, 44, 56, 255]));
+            }
             Op::PushClip { x, y, w, h } => painter.push_clip(rect(x, y, w, h)),
             Op::PopClip => painter.pop_clip(),
         }
@@ -377,6 +416,18 @@ fn apply_gpu(ops: &[Op], painter: &mut GpuPainter, surface: &mut Surface) {
                     ],
                 ));
                 painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
+            Op::Shadow { x, y, w, h } => {
+                painter.fill_shadow_round_rect(
+                    surface,
+                    rect(x, y, w, h),
+                    12.0,
+                    2.0,
+                    [8, 10, 18, 255],
+                );
+                // The crisp card on top of its own shadow (the caller
+                // chrome convention).
+                painter.fill_round_rect(surface, rect(x, y, w, h), 12.0, &paint([40, 44, 56, 255]));
             }
             Op::PushClip { x, y, w, h } => painter.push_clip(rect(x, y, w, h)),
             Op::PopClip => painter.pop_clip(),
