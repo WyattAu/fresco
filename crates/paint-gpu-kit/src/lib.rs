@@ -84,23 +84,56 @@ impl GpuPainter {
                 solid.color[2],
                 solid.color[3],
             )),
-            // Gradient paints land with GP-2.2's gradient brushes;
-            // the corpus gradient scene falls back to per-char solid
-            // fills until then.
-            other => {
-                let fallback = match other {
-                    Paint::Linear(_) | Paint::Radial(_) | Paint::Sweep(_) => [120, 140, 200, 255],
-                    _ => [128, 128, 128, 255],
-                };
-                vello::peniko::Brush::Solid(vello::peniko::Color::from_rgba8(
-                    fallback[0],
-                    fallback[1],
-                    fallback[2],
-                    fallback[3],
-                ))
-            }
+            // S2: real gradient brushes. The gradient geometry is
+            // device-space in v0 and fill_rect records under the
+            // identity transform, so the vello brush coordinates are
+            // the same numbers the CPU reference evaluates per pixel.
+            Paint::Linear(g) => vello::peniko::Brush::Gradient(
+                vello::peniko::Gradient::new_linear(
+                    vello::kurbo::Point::new(g.start.x, g.start.y),
+                    vello::kurbo::Point::new(g.end.x, g.end.y),
+                )
+                .with_stops(peniko_stops(&g.stops).as_slice()),
+            ),
+            Paint::Radial(g) => vello::peniko::Brush::Gradient(
+                vello::peniko::Gradient::new_radial(
+                    vello::kurbo::Point::new(g.center.x, g.center.y),
+                    g.radius as f32,
+                )
+                .with_stops(peniko_stops(&g.stops).as_slice()),
+            ),
+            Paint::Sweep(g) => vello::peniko::Brush::Gradient(
+                vello::peniko::Gradient::new_sweep(
+                    vello::kurbo::Point::new(g.center.x, g.center.y),
+                    g.start_angle,
+                    g.end_angle,
+                )
+                .with_stops(peniko_stops(&g.stops).as_slice()),
+            ),
         }
     }
+}
+
+/// fresco stops are premultiplied sRGBA; peniko colors are straight
+/// alpha. Un-premultiply (opaque stops - the corpus convention -
+/// round-trip exactly).
+fn peniko_stop(stop: &paint_kit::ColorStop) -> vello::peniko::ColorStop {
+    let [r, g, b, a] = stop.color;
+    let color = if a == 0 {
+        vello::peniko::Color::from_rgba8(0, 0, 0, 0)
+    } else {
+        let un = |c: u8| ((u16::from(c) * 255 + u16::from(a) / 2) / u16::from(a)) as u8;
+        vello::peniko::Color::from_rgba8(un(r), un(g), un(b), a)
+    };
+    vello::peniko::ColorStop {
+        offset: stop.offset,
+        color: vello::peniko::color::DynamicColor::from_alpha_color(color),
+    }
+}
+
+/// Map a fresco stop list to peniko stops.
+fn peniko_stops(stops: &[paint_kit::ColorStop]) -> Vec<vello::peniko::ColorStop> {
+    stops.iter().map(peniko_stop).collect()
 }
 
 impl GpuPainter {

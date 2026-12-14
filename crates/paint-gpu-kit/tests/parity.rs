@@ -59,6 +59,12 @@ enum Op {
         c: (f64, f64),
         color: [u8; 4],
     },
+    /// Opaque linear gradient fill over the rect.
+    GradLinear { x: f64, y: f64, w: f64, h: f64 },
+    /// Opaque radial gradient fill over the rect.
+    GradRadial { x: f64, y: f64, w: f64, h: f64 },
+    /// Opaque sweep gradient fill over the rect.
+    GradSweep { x: f64, y: f64, w: f64, h: f64 },
     /// Push a rect clip layer.
     PushClip { x: f64, y: f64, w: f64, h: f64 },
     /// Pop the innermost clip layer.
@@ -137,6 +143,36 @@ fn corpus() -> Vec<(&'static str, Vec<Op>)> {
             ],
         ),
         (
+            "gradients",
+            vec![
+                Op::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 128.0,
+                    h: 128.0,
+                    color: [24, 26, 34, 255],
+                },
+                Op::GradLinear {
+                    x: 8.0,
+                    y: 8.0,
+                    w: 112.0,
+                    h: 36.0,
+                },
+                Op::GradRadial {
+                    x: 8.0,
+                    y: 52.0,
+                    w: 52.0,
+                    h: 52.0,
+                },
+                Op::GradSweep {
+                    x: 68.0,
+                    y: 52.0,
+                    w: 52.0,
+                    h: 52.0,
+                },
+            ],
+        ),
+        (
             "clips",
             vec![
                 Op::Rect {
@@ -202,6 +238,62 @@ fn apply_cpu(ops: &[Op], surface: &mut Surface) {
                 ];
                 painter.fill_slices(surface, &[&pts], &paint(color));
             }
+            Op::GradLinear { x, y, w, h } => {
+                let paint = paint_kit::Paint::Linear(paint_kit::LinearGradient::new(
+                    Vec2::new(x, y),
+                    Vec2::new(x + w, y + h),
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [240, 90, 60, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 0.5,
+                            color: [240, 200, 80, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [60, 200, 130, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
+            Op::GradRadial { x, y, w, h } => {
+                let paint = paint_kit::Paint::Radial(paint_kit::RadialGradient::new(
+                    Vec2::new(x + w * 0.5, y + h * 0.5),
+                    w * 0.6,
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [250, 250, 250, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [70, 110, 230, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
+            Op::GradSweep { x, y, w, h } => {
+                let paint = paint_kit::Paint::Sweep(paint_kit::SweepGradient::new(
+                    Vec2::new(x + w * 0.5, y + h * 0.5),
+                    0.0,
+                    5.0,
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [230, 60, 180, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [60, 220, 200, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
             Op::PushClip { x, y, w, h } => painter.push_clip(rect(x, y, w, h)),
             Op::PopClip => painter.pop_clip(),
         }
@@ -229,6 +321,62 @@ fn apply_gpu(ops: &[Op], painter: &mut GpuPainter, surface: &mut Surface) {
                     Vec2::new(c.0, c.1),
                 ];
                 painter.fill_slices(surface, &[&pts], &paint(color));
+            }
+            Op::GradLinear { x, y, w, h } => {
+                let paint = paint_kit::Paint::Linear(paint_kit::LinearGradient::new(
+                    Vec2::new(x, y),
+                    Vec2::new(x + w, y + h),
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [240, 90, 60, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 0.5,
+                            color: [240, 200, 80, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [60, 200, 130, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
+            Op::GradRadial { x, y, w, h } => {
+                let paint = paint_kit::Paint::Radial(paint_kit::RadialGradient::new(
+                    Vec2::new(x + w * 0.5, y + h * 0.5),
+                    w * 0.6,
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [250, 250, 250, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [70, 110, 230, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
+            }
+            Op::GradSweep { x, y, w, h } => {
+                let paint = paint_kit::Paint::Sweep(paint_kit::SweepGradient::new(
+                    Vec2::new(x + w * 0.5, y + h * 0.5),
+                    0.0,
+                    5.0,
+                    vec![
+                        paint_kit::ColorStop {
+                            offset: 0.0,
+                            color: [230, 60, 180, 255],
+                        },
+                        paint_kit::ColorStop {
+                            offset: 1.0,
+                            color: [60, 220, 200, 255],
+                        },
+                    ],
+                ));
+                painter.fill_rect(surface, rect(x, y, w, h), &paint);
             }
             Op::PushClip { x, y, w, h } => painter.push_clip(rect(x, y, w, h)),
             Op::PopClip => painter.pop_clip(),
