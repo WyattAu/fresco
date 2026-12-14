@@ -12,6 +12,7 @@ use crate::compare::{StrategySample, correlation_matrix};
 use crate::replay::replay;
 
 use fresco_charts::ChartFx;
+use paint_kit::painter::PaintBackend;
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
 use tape_kit::Rng;
 use widget_kit::DrawListPainter;
@@ -653,13 +654,17 @@ impl Workshop {
     /// Paint the composed workspace if any input changed. Returns
     /// None when the signature is unchanged (paint and present both
     /// skipped; the compositor holds the last frame).
-    pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
-        // Signature: cursor + tick counter + session count + the
-        // ticket state (fields, side, order log length) + the dock
-        // layout (a splitter move re-renders) + dims. The ticket is
-        // part of the visible surface - a ticket edit that misses the
-        // signature goes stale (the oracle caught exactly that).
+    /// The frame signature at `w` x `h`: cursor + tick counter +
+    /// session count + the ticket state + the dock layout + dims.
+    /// The GPU path's change detector (the caller skips the paint
+    /// when the signature is unchanged). The ticket is part of the
+    /// visible surface - a ticket edit that misses the signature
+    /// goes stale (the oracle caught exactly that).
+    #[must_use]
+    pub fn frame_sig(&self, w: u32, h: u32) -> u64 {
         let mut sig_bytes = Vec::new();
+        sig_bytes.extend_from_slice(&w.to_le_bytes());
+        sig_bytes.extend_from_slice(&h.to_le_bytes());
         sig_bytes.extend_from_slice(&self.cursor.to_le_bytes());
         sig_bytes.extend_from_slice(&self.feed.ticks().to_le_bytes());
         sig_bytes.extend_from_slice(self.dock.save().as_bytes());
@@ -678,17 +683,25 @@ impl Workshop {
         sig_bytes.push(u8::from(self.ticket.is_sell()));
         sig_bytes.push(self.ticket.error_code());
         sig_bytes.extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
-        sig_bytes.extend_from_slice(&w.to_le_bytes());
-        sig_bytes.extend_from_slice(&h.to_le_bytes());
-        let sig = fnv64(&sig_bytes);
-        let held = self
-            .frames
-            .get(&(w, h))
-            .is_some_and(|entry| entry.sig == sig);
-        if held {
-            self.skips += 1;
-            return None;
-        }
+        fnv64(&sig_bytes)
+    }
+
+    /// Paint the composed workspace into `surface` through `painter`:
+    /// the CPU raster, or a GPU scene recorder (the S2 scene path,
+    /// where the same composition flows through the same
+    /// `PaintBackend` contract).
+    ///
+    /// The status bar reserves the bottom 22px. Pair with
+    /// [`Self::frame_sig`]: the caller skips the paint when the
+    /// signature is unchanged. Pure composition - no counters, no
+    /// caches.
+    pub fn paint_composition(
+        &mut self,
+        surface: &mut Surface,
+        painter: &mut dyn PaintBackend,
+        w: u32,
+        h: u32,
+    ) {
         // The status bar reserves the bottom 22px; panels sit above it.
         let bar_h = 22.0_f64;
         let panel_h = h.saturating_sub(22);
@@ -722,10 +735,8 @@ impl Workshop {
             height: bar_h,
         };
         let title_h = 16.0_f64;
-        let mut surface = Surface::new(w as usize, h as usize).unwrap_or_default();
-        let mut painter = Painter::default();
         painter.fill_rect(
-            &mut surface,
+            surface,
             Rect::from_size(Vec2::ZERO, Vec2::new(f64::from(w), f64::from(h))),
             &Paint::from(Solid::new([16, 18, 24, 255])),
         );
@@ -739,12 +750,12 @@ impl Workshop {
             ("CORRELATION", &heat_r),
         ] {
             painter.fill_rect(
-                &mut surface,
+                surface,
                 Rect::from_size(Vec2::new(r.x0, r.y0), Vec2::new(r.width(), title_h)),
                 &Paint::from(Solid::new([40, 44, 54, 255])),
             );
             painter.fill_rect(
-                &mut surface,
+                surface,
                 Rect::from_size(
                     Vec2::new(r.x0 + 3.0, r.y0 + 3.0),
                     Vec2::new(r.width() - 6.0, title_h - 6.0),
@@ -756,7 +767,7 @@ impl Workshop {
         // Replay chart at the cursor.
         let frame = replay(&self.tape, self.cursor);
         {
-            let mut fx = ChartFx::new(&mut surface, &mut painter, 0.0);
+            let mut fx = ChartFx::new(surface, painter, 0.0);
             let equity = fresco_charts::EquityChart::new(frame.equity.clone());
             equity.draw(&mut fx, replay_r);
         }
@@ -775,14 +786,14 @@ impl Workshop {
             .collect();
         let ladder = fresco_charts::DepthLadder::new(ladder_levels);
         {
-            let mut fx = ChartFx::new(&mut surface, &mut painter, 0.0);
+            let mut fx = ChartFx::new(surface, painter, 0.0);
             ladder.draw(&mut fx, ladder_r);
         }
         // Blotter table (windowed).
         {
             let mut dl = DrawListPainter {
-                surface: &mut surface,
-                painter: &mut painter,
+                surface,
+                painter,
                 colors: WidgetColors::default(),
             };
             let table = widget_kit::table::Table::default();
@@ -804,7 +815,7 @@ impl Workshop {
         let matrix = self.correlation();
         let heat = fresco_charts::Heatmap::new(matrix);
         {
-            let mut fx = ChartFx::new(&mut surface, &mut painter, 0.0);
+            let mut fx = ChartFx::new(surface, painter, 0.0);
             heat.draw_diverging(
                 &mut fx,
                 Rect {
@@ -821,8 +832,8 @@ impl Workshop {
         // The order ticket (D-03): the right rail, top 60 percent.
         {
             let mut dl = DrawListPainter {
-                surface: &mut surface,
-                painter: &mut painter,
+                surface,
+                painter,
                 colors: widget_kit::WidgetColors::default(),
             };
             self.ticket.draw(
@@ -842,8 +853,8 @@ impl Workshop {
         // count paints the same rows.
         {
             let mut dl = DrawListPainter {
-                surface: &mut surface,
-                painter: &mut painter,
+                surface,
+                painter,
                 colors: widget_kit::WidgetColors::default(),
             };
             dl.panel(
@@ -907,11 +918,56 @@ impl Workshop {
             format!("skip {skip_pct:.0}%"),
         ];
         let mut dl = DrawListPainter {
-            surface: &mut surface,
-            painter: &mut painter,
+            surface,
+            painter,
             colors: WidgetColors::default(),
         };
         draw_status_bar(&mut dl, bar_rect, &segments, &WidgetColors::default());
+    }
+
+    /// The CPU path: paint the composed workspace into a fresh
+    /// surface when the frame signature changed, cache it, and
+    /// return the bytes (None when skipped - the compositor holds
+    /// the last frame).
+    pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
+        // Signature: cursor + tick counter + session count + the
+        // ticket state (fields, side, order log length) + the dock
+        // layout (a splitter move re-renders) + dims. The ticket is
+        // part of the visible surface - a ticket edit that misses the
+        // signature goes stale (the oracle caught exactly that).
+        let mut sig_bytes = Vec::new();
+        sig_bytes.extend_from_slice(&self.cursor.to_le_bytes());
+        sig_bytes.extend_from_slice(&self.feed.ticks().to_le_bytes());
+        sig_bytes.extend_from_slice(self.dock.save().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.extend_from_slice(
+            &u64::try_from(self.strategy_sessions())
+                .unwrap_or(0)
+                .to_le_bytes(),
+        );
+        sig_bytes.extend_from_slice(self.ticket.sym().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.extend_from_slice(self.ticket.qty().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.extend_from_slice(self.ticket.price().as_bytes());
+        sig_bytes.push(0);
+        sig_bytes.push(u8::from(self.ticket.is_sell()));
+        sig_bytes.push(self.ticket.error_code());
+        sig_bytes.extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
+        sig_bytes.extend_from_slice(&w.to_le_bytes());
+        sig_bytes.extend_from_slice(&h.to_le_bytes());
+        let sig = fnv64(&sig_bytes);
+        let held = self
+            .frames
+            .get(&(w, h))
+            .is_some_and(|entry| entry.sig == sig);
+        if held {
+            self.skips += 1;
+            return None;
+        }
+        let mut surface = Surface::new(w as usize, h as usize).unwrap_or_default();
+        let mut painter = Painter::default();
+        self.paint_composition(&mut surface, &mut painter, w, h);
         if !self.frames.contains_key(&(w, h)) && self.frames.len() >= MAX_WINDOWS {
             self.frames.clear();
         }
