@@ -78,12 +78,24 @@ impl GpuPainter {
 
     fn brush(paint: &Paint) -> vello::peniko::Brush {
         match paint {
-            Paint::Solid(solid) => vello::peniko::Brush::Solid(vello::peniko::Color::from_rgba8(
-                solid.color[0],
-                solid.color[1],
-                solid.color[2],
-                solid.color[3],
-            )),
+            // Solid::new stores PREMULTIPLIED bytes; peniko colors are
+            // straight alpha. Feeding premul bytes to from_rgba8 makes
+            // vello premultiply a second time - every semi-transparent
+            // scene fill rendered darker than the CPU raster (surfaced
+            // by the first semi-transparent fill, the sparkline's area
+            // fill; opaque colors masked it since GP-2).
+            Paint::Solid(solid) => {
+                let [r, g, b, a] = solid.color;
+                let color = if a == 0 {
+                    vello::peniko::Color::from_rgba8(0, 0, 0, 0)
+                } else if a == 255 {
+                    vello::peniko::Color::from_rgba8(r, g, b, 255)
+                } else {
+                    let un = |c: u8| ((u16::from(c) * 255 + u16::from(a) / 2) / u16::from(a)) as u8;
+                    vello::peniko::Color::from_rgba8(un(r), un(g), un(b), a)
+                };
+                vello::peniko::Brush::Solid(color)
+            }
             // S2: real gradient brushes. The gradient geometry is
             // device-space in v0 and fill_rect records under the
             // identity transform, so the vello brush coordinates are

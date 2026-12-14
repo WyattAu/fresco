@@ -1314,6 +1314,7 @@ name = "fresco-paint-gpu-kit"
 version = "1.2.0"
 dependencies = [
  "ab_glyph",
+ "fresco-charts",
  "fresco-paint-kit",
  "fresco-path-kit",
  "fresco-text-kit",
