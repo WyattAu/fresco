@@ -445,6 +445,10 @@ pub struct Workshop {
     charts_armed: bool,
     #[cfg(feature = "gpu")]
     charts_probed: bool,
+    /// S3/L1: the damage regions of the last produced frame (the
+    /// damage plan's Regions output, render coordinates). The GPU
+    /// upload path feeds these to `present_with_damage`.
+    last_regions: Option<Vec<Rect>>,
     cursor: usize,
     /// A-02: per-window frame caches - each presenter (dims) holds
     /// its own last frame and signature, so N windows present one
@@ -505,6 +509,7 @@ impl Workshop {
             charts_armed: false,
             #[cfg(feature = "gpu")]
             charts_probed: false,
+            last_regions: None,
             ticket: OrderTicket::new("BTC"),
             orders: Vec::new(),
             cursor: 0,
@@ -1274,6 +1279,30 @@ impl Workshop {
             println!("[damage] cache sigs {:?}", cached.map(|e| e.comp_sigs));
         }
         (plan, comp)
+    }
+
+    /// The S3/L1 damage regions of the last produced frame (render
+    /// coordinates, pixel-aligned): the GPU upload path feeds these
+    /// to `present_with_damage`. Empty after a Full repaint or a
+    /// skipped frame.
+    #[must_use]
+    pub fn last_damage_regions(&self) -> Vec<(u32, u32, u32, u32)> {
+        self.last_regions
+            .as_ref()
+            .map(|regions| {
+                regions
+                    .iter()
+                    .map(|r| {
+                        (
+                            u32::try_from(r.x0 as i64).unwrap_or(0),
+                            u32::try_from(r.y0 as i64).unwrap_or(0),
+                            u32::try_from(r.width() as i64).unwrap_or(0),
+                            u32::try_from(r.height() as i64).unwrap_or(0),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The CPU+GPU render entry: the S3 damage plan decides between

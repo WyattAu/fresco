@@ -54,6 +54,14 @@ pub trait Window {
 
     /// True once the platform has confirmed closure.
     fn is_closed(&self) -> bool;
+
+    /// The shared native winit window, when this facade is winit-
+    /// backed (the `winit` feature). The GPU upload path binds its
+    /// swapchain to this window (ADR-0007 L1: `GpuPresent`).
+    #[cfg(feature = "winit")]
+    fn winit_window(&self) -> Option<std::sync::Arc<winit::window::Window>> {
+        None
+    }
 }
 
 /// Software present: hand the backend a premultiplied RGBA8 frame.

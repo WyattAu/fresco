@@ -21,6 +21,14 @@ struct WorkshopSink {
     last_scrub: Option<Instant>,
     frames: u64,
     renders: u64,
+    /// S3/L1: the GPU upload path (the `gpu` feature, FRESCO_GPU=1).
+    /// The composition paints full-frame (text/widgets CPU); only
+    /// the UPLOAD becomes partial - the damage plan's regions feed
+    /// `present_with_damage` on the persistent scene texture.
+    #[cfg(feature = "gpu")]
+    gpu: Option<window_kit::gpu_present::GpuPresent>,
+    #[cfg(feature = "gpu")]
+    gpu_failed: bool,
 }
 
 impl EventSink for WorkshopSink {
@@ -28,6 +36,26 @@ impl EventSink for WorkshopSink {
         match event {
             Event::RedrawRequested | Event::Resized(_) => {
                 let phys = window.physical_size();
+                // S3/L1: lazily arm the GPU upload path (the window's
+                // swapchain). Falls back to the softbuffer present on
+                // any device failure.
+                #[cfg(feature = "gpu")]
+                if self.gpu.is_none() && !self.gpu_failed {
+                    let gpu_result = window
+                        .winit_window()
+                        .ok_or_else(|| "no winit window".to_string())
+                        .and_then(|arc| {
+                            window_kit::gpu_present::GpuPresent::for_window(arc)
+                                .map_err(|e| e.to_string())
+                        });
+                    match gpu_result {
+                        Ok(gpu) => self.gpu = Some(gpu),
+                        Err(e) => {
+                            self.gpu_failed = true;
+                            eprintln!("[workshop] gpu present unavailable: {e}");
+                        }
+                    }
+                }
                 // 1 Hz blotter tick.
                 if self.last_tick.is_none_or(|t| t.elapsed() >= TICK) {
                     self.last_tick = Some(Instant::now());
@@ -39,8 +67,19 @@ impl EventSink for WorkshopSink {
                     let next = self.ws.cursor() + 1;
                     self.ws.set_cursor(next);
                 }
-                let bytes = self.ws.render(phys.width, phys.height);
-                if let Some(bytes) = bytes {
+                let bytes = self.ws.render(phys.width, phys.height).map(|b| b.to_vec());
+                let regions = self.ws.last_damage_regions();
+                #[cfg(feature = "gpu")]
+                if let (Some(bytes), Some(gpu)) = (bytes.as_deref(), self.gpu.as_mut()) {
+                    // L1: the damage plan's regions upload; unnamed
+                    // regions retain the previous texture content.
+                    gpu.present_with_damage(bytes, &regions)
+                        .unwrap_or_else(|e| eprintln!("[workshop] gpu present: {e}"));
+                    self.renders += 1;
+                }
+                #[cfg(not(feature = "gpu"))]
+                if bytes.is_some() {
+                    let bytes = bytes.as_deref().unwrap_or(&[]);
                     let _ = present.present(window.id(), phys.width, phys.height, bytes);
                     self.renders += 1;
                 }
@@ -80,6 +119,10 @@ fn main() {
         last_scrub: None,
         frames: 0,
         renders: 0,
+        #[cfg(feature = "gpu")]
+        gpu: None,
+        #[cfg(feature = "gpu")]
+        gpu_failed: false,
     };
     // S2: FRESCO_GPU=1 arms the chart panels for the GPU scene path
     // (the gpu feature; the CPU raster stays the oracle).

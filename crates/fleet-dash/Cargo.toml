@@ -42,7 +42,7 @@ winit = "0.30"
 # record into vello scenes rendered offscreen, then copy into the
 # CPU frame (text/widgets stay CPU until the glyph-atlas
 # increment). Off by default; the bin arms it with FRESCO_GPU=1.
-gpu = ["dep:fresco-paint-gpu-kit"]
+gpu = ["dep:fresco-paint-gpu-kit", "window-kit/gpu-present"]
 # Browser present (wasm32): the dashboard frame on a WebGPU canvas.
 web = [
     "dep:fresco-paint-gpu-kit",

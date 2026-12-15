@@ -108,9 +108,21 @@ struct WinitWindowFacade {
     closed: Arc<AtomicBool>,
 }
 
+impl WinitWindowFacade {
+    /// The shared native winit window (the GPU upload path binds its
+    /// swapchain through `GpuPresent::for_window`).
+    pub fn shared_winit_window(&self) -> std::sync::Arc<winit::window::Window> {
+        std::sync::Arc::clone(&self.window)
+    }
+}
+
 impl Window for WinitWindowFacade {
     fn id(&self) -> WindowId {
         self.id
+    }
+
+    fn winit_window(&self) -> Option<std::sync::Arc<winit::window::Window>> {
+        Some(self.shared_winit_window())
     }
 
     fn logical_size(&self) -> LogicalSize {
