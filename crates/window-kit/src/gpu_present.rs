@@ -1105,6 +1105,81 @@ impl GpuPresent {
         self.queue.submit(Some(encoder.finish()));
     }
 
+    /// ADR-0007 L1: partial uploads. The caller paints the full
+    /// frame (the paint still covers everything) and names the
+    /// regions that changed; only those regions upload to the scene
+    /// texture - the rest of the texture retains the previous
+    /// frame's bytes. The upscale and present are the full-frame
+    /// path unchanged, and the GP-5 effects pass re-runs over the
+    /// updated texture.
+    ///
+    /// Regions are `(x, y, w, h)` in logical pixels, clamped to the
+    /// scene; empty regions are skipped. The texture persists
+    /// between presents, so regions not uploaded keep the previous
+    /// content: damage plans must be complete (every changed region
+    /// named) or the frame renders stale - damage is an
+    /// optimization, never a visible change, when the plan is
+    /// complete.
+    ///
+    /// # Errors
+    /// Same as [`Self::present`].
+    pub fn present_with_damage(
+        &mut self,
+        scene_rgba: &[u8],
+        damage: &[(u32, u32, u32, u32)],
+    ) -> Result<(), GpuPresentError> {
+        if let Ok(mut slot) = self.error_slot.lock() {
+            *slot = None;
+        }
+        if self.dims_dirty {
+            self.queue.write_buffer(
+                &self.dims_buf,
+                0,
+                &dims_bytes(
+                    self.scene_lw,
+                    self.scene_lh,
+                    self.dw,
+                    self.dh,
+                    self.bgra,
+                    self.flip_y,
+                ),
+            );
+            self.dims_dirty = false;
+        }
+        let stride = self.scene_lw * 4;
+        for &(rx, ry, rw, rh) in damage {
+            let x0 = rx.min(self.scene_lw.saturating_sub(1));
+            let y0 = ry.min(self.scene_lh.saturating_sub(1));
+            let w = rw.min(self.scene_lw - x0);
+            let h = rh.min(self.scene_lh - y0);
+            if w == 0 || h == 0 {
+                continue;
+            }
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.scene_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x: x0, y: y0, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                scene_rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: u64::from(y0) * u64::from(stride) + u64::from(x0 * 4),
+                    bytes_per_row: Some(stride),
+                    rows_per_image: Some(self.scene_lh),
+                },
+                wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+        // The effects pass re-runs over the updated texture.
+        self.run_backdrop_blur();
+        self.present_recorded_frame()
+    }
+
     /// The upscale-and-present half shared by `present` and
     /// `present_scene`: the scene texture is already populated.
     fn present_recorded_frame(&mut self) -> Result<(), GpuPresentError> {

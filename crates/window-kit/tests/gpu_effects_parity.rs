@@ -338,3 +338,104 @@ fn scene_path_effects_match_upload_path() {
         }
     }
 }
+
+/// ADR-0007 L1 oracle: damage is an optimization, never a visible
+/// change. Presenting the modified frame with a COMPLETE damage
+/// plan must byte-match a full-frame present of the same bytes; an
+/// INCOMPLETE plan must leave the unnamed regions holding the
+/// previous frame's bytes (stale is the contract, made observable).
+/// All comparisons run in device space (the readback is the
+/// upscaled frame; the NN mapping is
+/// `logical = floor(device * lw / dw)`). Probe-gated.
+#[test]
+fn partial_uploads_match_full_frame_and_stale_regions_stay() {
+    let Ok(mut gpu) = GpuPresent::offscreen() else {
+        eprintln!("skip: no GPU device (probe-gated)");
+        return;
+    };
+    gpu.resize(
+        u32::try_from(LW).unwrap_or(1),
+        u32::try_from(LH).unwrap_or(1),
+        u32::try_from(DW).unwrap_or(1),
+        u32::try_from(DH).unwrap_or(1),
+    );
+    let s = scene();
+    // Frame A: full present, readback.
+    gpu.present(s.data()).ok();
+    let frame_a = gpu.readback().unwrap_or_default();
+    assert!(!frame_a.is_empty(), "frame A readback");
+
+    // Frame B: one logical region recolored (an opaque overwrite).
+    let (rx, ry, rw, rh) = (32_u32, 16_u32, 32_u32, 24_u32);
+
+    let mut modified = s.data().to_vec();
+    for y in ry as usize..(ry as usize + rh as usize) {
+        for x in rx as usize..(rx as usize + rw as usize) {
+            let at = y * LW * 4 + x * 4;
+            let Some(slot) = modified.get_mut(at..at + 4) else {
+                continue;
+            };
+            slot.copy_from_slice(&[200, 40, 90, 255]);
+        }
+    }
+
+    // Full present of B, readback: the ground truth for the damage
+    // equivalence.
+    gpu.present(&modified).ok();
+    let full_b = gpu.readback().unwrap_or_default();
+    assert!(!full_b.is_empty(), "frame B readback");
+
+    // Back to A, then the partial upload of B's region: the texture
+    // outside the named region must retain A's bytes.
+    gpu.present(s.data()).ok();
+    gpu.present_with_damage(&modified, &[(rx, ry, rw, rh)]).ok();
+    let damaged = gpu.readback().unwrap_or_default();
+
+    assert_eq!(damaged.len(), full_b.len(), "frame sizes match");
+    // 1. The complete-plan equivalence, every device pixel.
+    for (i, pair) in damaged.iter().zip(full_b.iter()).enumerate() {
+        assert_eq!(
+            pair.0, pair.1,
+            "damaged frame must equal the full present (byte {i})"
+        );
+    }
+    // 2. The named region's device bounds (the NN mapping): the
+    //    smallest device pixel whose logical sample is inside the
+    //    region, exclusive end likewise.
+    // Logical dims as usize (LW/LH are the file consts).
+    let (lw, lh) = (LW, LH);
+    let rxi = usize::try_from(rx).unwrap_or(0);
+    let ryi = usize::try_from(ry).unwrap_or(0);
+    let rwi = usize::try_from(rw).unwrap_or(0);
+    let rhi = usize::try_from(rh).unwrap_or(0);
+    let dxa = (rxi * DW).div_ceil(lw);
+    let dxb = ((rxi + rwi) * DW).div_ceil(lw);
+    let dya = (ryi * DH).div_ceil(lh);
+    let dyb = ((ryi + rhi) * DH).div_ceil(lh);
+    for y in dya..dyb.min(DH) {
+        for x in dxa..dxb.min(DW) {
+            let at = y * DW * 4 + x * 4;
+            let (Some(d), Some(a)) = (damaged.get(at..at + 4), frame_a.get(at..at + 4)) else {
+                continue;
+            };
+            assert_ne!(
+                d, a,
+                "the named region must NOT hold stale bytes at ({x},{y})"
+            );
+        }
+    }
+    // 3. Outside the named region: stale bytes from frame A.
+    for y in 0..DH {
+        for x in 0..DW {
+            let in_region = x >= dxa && x < dxb.min(DW) && y >= dya && y < dyb.min(DH);
+            if in_region {
+                continue;
+            }
+            let at = y * DW * 4 + x * 4;
+            let (Some(d), Some(a)) = (damaged.get(at..at + 4), frame_a.get(at..at + 4)) else {
+                continue;
+            };
+            assert_eq!(d, a, "unnamed regions must stay stale at ({x},{y})");
+        }
+    }
+}

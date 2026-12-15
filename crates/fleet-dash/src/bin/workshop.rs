@@ -81,5 +81,12 @@ fn main() {
         frames: 0,
         renders: 0,
     };
+    // S2: FRESCO_GPU=1 arms the chart panels for the GPU scene path
+    // (the gpu feature; the CPU raster stays the oracle).
+    #[cfg(feature = "gpu")]
+    if std::env::var_os("FRESCO_GPU").is_some() {
+        sink.ws.arm_gpu();
+        println!("[workshop] GPU scene path armed (FRESCO_GPU=1)");
+    }
     let _ = runner.run(&mut sink);
 }
