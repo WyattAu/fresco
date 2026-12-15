@@ -3,7 +3,7 @@
 //! composited render is byte-exact with the full render (the
 //! strip_damage compositor model at the workshop's panel scale).
 
-use fleet_dash::workshop::{Workshop, panel_rects};
+use fleet_dash::workshop::Workshop;
 
 const W: u32 = 640;
 const H: u32 = 400;
@@ -138,7 +138,10 @@ fn probe_rects() {
     for (id, r) in &rects {
         let area = (r.x1 - r.x0) * (r.y1 - r.y0);
         total += area;
-        println!("id {id}: x {}..{} y {}..{} area {:.0}", r.x0, r.x1, r.y0, r.y1, area);
+        println!(
+            "id {id}: x {}..{} y {}..{} area {:.0}",
+            r.x0, r.x1, r.y0, r.y1, area
+        );
     }
     println!("total panel area {total:.0} of viewport {}", 640 * 400);
 }
@@ -152,14 +155,23 @@ fn probe_plan() {
     let (plan, _) = ws.damage_plan(640, 400);
     println!("PLAN: {plan:?}");
     // What regions would the rects produce manually?
-    use scene_kit::{DamageTracker, FramePlan};
-    use path_kit::Rect;
+    use scene_kit::DamageTracker;
     let mut tr = DamageTracker::new(8, 0.85);
-    tr.invalidate(path_kit::Rect::from_size(path_kit::Vec2::new(6.0, 6.0), path_kit::Vec2::new(217.0, 181.0)));
-    tr.invalidate(path_kit::Rect::from_size(path_kit::Vec2::new(6.0, 191.0), path_kit::Vec2::new(217.0, 181.0)));
-    tr.invalidate(path_kit::Rect::from_size(path_kit::Vec2::new(227.0, 191.0), path_kit::Vec2::new(267.0, 181.0)));
-    tr.invalidate(path_kit::Rect::from_size(path_kit::Vec2::new(498.0, 228.0), path_kit::Vec2::new(136.0, 144.0)));
-    tr.invalidate(path_kit::Rect::from_size(path_kit::Vec2::new(0.0, 378.0), path_kit::Vec2::new(640.0, 22.0)));
-    let p = tr.take_plan(path_kit::Rect::from_size(path_kit::Vec2::ZERO, path_kit::Vec2::new(640.0, 400.0)));
+    for (x, y, w, h) in [
+        (6.0, 6.0, 217.0, 181.0),
+        (6.0, 191.0, 217.0, 181.0),
+        (227.0, 191.0, 267.0, 181.0),
+        (498.0, 228.0, 136.0, 144.0),
+        (0.0, 378.0, 640.0, 22.0),
+    ] {
+        tr.invalidate(paint_kit::Rect::from_size(
+            paint_kit::Vec2::new(x, y),
+            paint_kit::Vec2::new(w, h),
+        ));
+    }
+    let p = tr.take_plan(paint_kit::Rect::from_size(
+        paint_kit::Vec2::ZERO,
+        paint_kit::Vec2::new(640.0, 400.0),
+    ));
     println!("MANUAL: {p:?}");
 }

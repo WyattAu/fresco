@@ -1181,7 +1181,6 @@ impl Workshop {
         comp[..5].copy_from_slice(&sigs);
         comp[5] = sigs[2];
 
-        let bar_h = 22.0_f64;
         let panel_h = h.saturating_sub(22);
         let rects = dock_to_rects(&self.dock, w, panel_h);
         let rect_of = |id: usize| -> Rect {
@@ -1207,18 +1206,28 @@ impl Workshop {
         ];
         let mut tracker = DamageTracker::new(8, 0.85);
         let cached = self.frames.get(&(w, h));
-        let stale = |slot: usize| -> bool {
-            match cached {
-                None => true, // a new window paints everything
-                Some(entry) => entry.comp_sigs[slot] != sigs[slot],
-            }
-        };
-        let changed = |slot: usize| -> bool {
+        let dbg = std::env::var_os("FRESCO_DAMAGE_DEBUG").is_some();
+        // Panel -> component pairing (semantic): each panel is
+        // damaged by exactly the component it renders. The ladder is
+        // static (the tape does not mutate); the dock invalidates
+        // every panel (a splitter move re-lays the geometry); any
+        // component change redraws the status bar strip (its
+        // segments show the changed values).
+        const PANEL_COMPONENT: [(usize, usize); 6] = [
+            (0, 0), // replay rides the cursor
+            (1, 4), // ladder rides the dock geometry only
+            (2, 1), // blotter rides the ticks
+            (3, 2), // correlation rides the sessions
+            (4, 3), // ticket rides the ticket state
+            (5, 2), // monitor rides the sessions
+        ];
+        let changed = |panel_slot: usize| -> bool {
+            let comp_slot = PANEL_COMPONENT[panel_slot].1;
             match cached {
                 // No cached frame at these dims: a new window paints
                 // its full frame.
                 None => true,
-                Some(entry) => entry.comp_sigs[slot] != comp[slot],
+                Some(entry) => entry.comp_sigs.get(comp_slot) != comp.get(comp_slot),
             }
         };
         // The monitor rides the sessions (the strategy rows stream).
@@ -1236,13 +1245,13 @@ impl Workshop {
             });
         }
         // The dock's geometry covers every panel.
-        if (0..5).any(stale) {
+        if changed(1) {
             for (_, rect) in &panels {
                 tracker.invalidate(*rect);
             }
         }
-        for (slot, (_, rect)) in panels.iter().enumerate() {
-            if slot != 5 && changed(slot) {
+        for (panel_slot, (_, rect)) in panels.iter().enumerate() {
+            if panel_slot != 5 && changed(panel_slot) {
                 tracker.invalidate(*rect);
             }
         }
@@ -1253,7 +1262,16 @@ impl Workshop {
             x1: f64::from(w),
             y1: f64::from(h),
         };
-        (tracker.take_plan(viewport), comp)
+        let plan = tracker.take_plan(viewport);
+        if dbg {
+            println!(
+                "[damage] w {w} h {h} plan {plan:?} pending {}",
+                tracker.pending()
+            );
+            println!("[damage] comp {comp:?}");
+            println!("[damage] cache sigs {:?}", cached.map(|e| e.comp_sigs));
+        }
+        (plan, comp)
     }
 
     /// The CPU+GPU render entry: the S3 damage plan decides between
