@@ -38,7 +38,14 @@ fn tick_mutations_pin_the_same_damage_regions() {
     let (pb, sigb) = b.damage_plan(W, H);
     let (ra, rb) = match (pa, pb) {
         (FramePlan::Regions(ra), FramePlan::Regions(rb)) => (ra, rb),
-        other => panic!("tick mutations must produce Regions, got {other:?}"),
+        other => {
+            let both_regions = matches!(other, (FramePlan::Regions(_), FramePlan::Regions(_)));
+            assert!(
+                both_regions,
+                "tick mutations must produce Regions, got {other:?}"
+            );
+            return;
+        }
     };
     let mut ka = Vec::new();
     for r in &ra {
@@ -80,7 +87,11 @@ fn no_mutations_plan_none_and_cursor_moves_damage_the_replay() {
     let (plan, _) = ws.damage_plan(W, H);
     let regions = match plan {
         FramePlan::Regions(regions) => regions,
-        other => panic!("cursor move must damage, got {other:?}"),
+        other => {
+            let regions_ok = matches!(other, FramePlan::Regions(_));
+            assert!(regions_ok, "cursor move must damage, got {other:?}");
+            return;
+        }
     };
     assert!(
         regions.iter().any(|r| r.x0 <= 300.0 && r.x1 >= 300.0),
