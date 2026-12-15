@@ -1222,12 +1222,14 @@ impl Workshop {
             (5, 2), // monitor rides the sessions
         ];
         let changed = |panel_slot: usize| -> bool {
-            let comp_slot = PANEL_COMPONENT[panel_slot].1;
+            let Some((_, comp_slot)) = PANEL_COMPONENT.get(panel_slot) else {
+                return false;
+            };
             match cached {
                 // No cached frame at these dims: a new window paints
                 // its full frame.
                 None => true,
-                Some(entry) => entry.comp_sigs.get(comp_slot) != comp.get(comp_slot),
+                Some(entry) => entry.comp_sigs.get(*comp_slot) != comp.get(*comp_slot),
             }
         };
         // The monitor rides the sessions (the strategy rows stream).
