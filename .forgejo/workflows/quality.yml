@@ -1,0 +1,54 @@
+# Forgejo gate — self-hosted (sis-rust), no GitHub minutes. The thin
+# adapter over the canonical commands (invariant 12: scripts are the
+# canon; this workflow only invokes them). Mirrors the tier-b rust-kit
+# gate: fmt, both feature modes, clippy -D warnings, tests, doctests.
+# fresco needs ALSA + fontconfig headers for audio-kit and the shaped
+# text path (the workspace build pulls both).
+name: quality
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: sis-rust
+    env:
+      CARGO_HOME: /cache/cargo
+      CARGO_TARGET_DIR: /cache/target-fresco
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: toolchain components
+        run: rustup component add rustfmt clippy
+
+      - name: system headers (ALSA, fontconfig)
+        run: |
+          need=0
+          pkg-config --exists alsa || { need=1; }
+          pkg-config --exists fontconfig || { need=1; }
+          if [ "$need" = "1" ]; then
+            sudo apt-get update
+            sudo apt-get install -y pkg-config libasound2-dev libfontconfig1-dev
+            pkg-config --exists alsa || sudo apt-get install -y --reinstall libasound2-dev
+            pkg-config --exists fontconfig || sudo apt-get install -y --reinstall libfontconfig1-dev
+          fi
+
+      - name: fmt
+        run: cargo fmt --check --all
+
+      - name: check (all-features)
+        run: cargo check --locked --all-features
+
+      - name: check (no-default-features)
+        run: cargo check --locked --no-default-features
+
+      - name: clippy (deny warnings)
+        run: cargo clippy --locked --all-features --all-targets -- -D warnings
+
+      - name: test
+        run: cargo test --locked --all-features
+
+      - name: doctests
+        run: cargo test --locked --doc --all-features
