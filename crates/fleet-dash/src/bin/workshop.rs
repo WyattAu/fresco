@@ -33,6 +33,10 @@ struct WorkshopSink {
 
 impl EventSink for WorkshopSink {
     fn event(&mut self, window: &mut dyn Window, present: &mut dyn Present, event: &Event) {
+        // The GPU-armed path presents through its own swapchain; the
+        // softbuffer present serves the CPU path only.
+        #[cfg(feature = "gpu")]
+        let _ = present;
         match event {
             Event::RedrawRequested | Event::Resized(_) => {
                 let phys = window.physical_size();
