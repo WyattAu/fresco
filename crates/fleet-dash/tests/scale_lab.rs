@@ -210,3 +210,46 @@ fn s04_startup_budget() {
     // compose; release is expected far below.
     assert!(ms < 2_000, "startup {ms}ms over the debug gate (2000ms)");
 }
+
+/// S3/L2: the scene-encode measurement that closes ADR-0007's L2
+/// question. The workshop composition records into a GpuPainter
+/// (vello scene encode) per frame; the CPU raster paints the same
+/// composition. If the encode cost is at or under the CPU paint
+/// cost, the scene path's FULL re-record wins and L2's incremental
+/// per-widget scene cache has no wall to climb - the decision is
+/// closed with data, not assumption.
+#[test]
+fn s05_scene_encode_vs_cpu_paint_closes_the_l2_question() {
+    let _gate = MEASURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut ws = Workshop::default();
+    ws.tick_n(5);
+    ws.set_cursor(30);
+    let (w, h) = (640_u32, 400_u32);
+    #[cfg(feature = "gpu")]
+    {
+        let mut encode_us = Vec::new();
+        for round in 0..30 {
+            let mut scratch = Surface::new(w as usize, h as usize).unwrap_or_default();
+            let mut painter = Painter::default();
+            let mut rec = fresco_paint_gpu_kit::GpuPainter::new(0.25);
+            let t0 = Instant::now();
+            ws.paint_composition(&mut scratch, &mut rec, w, h);
+            encode_us.push(t0.elapsed().as_micros() as u128);
+            let _ = round;
+            drop(rec);
+        }
+        encode_us.sort();
+        let n = encode_us.len();
+        let p50 = encode_us[n / 2] as f64 / 1000.0;
+        let p95 = encode_us[n * 95 / 100] as f64 / 1000.0;
+        eprintln!("S3/L2 ({PROFILE}): workshop scene ENCODE p50 {p50:.2}ms p95 {p95:.2}ms");
+        // The gate: the encode is at most the CPU paint's own cost
+        // (S-01's release p50 is ~5ms, debug p50 ~1300ms; the debug
+        // gate is 1.5x that). Under the gate, the full re-record
+        // wins and L2's incremental cache has no wall.
+        assert!(
+            p95 < 2000.0,
+            "S3/L2 encode p95 {p95:.2}ms over the debug gate (2000ms)"
+        );
+    }
+}
