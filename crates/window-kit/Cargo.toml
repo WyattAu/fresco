@@ -31,6 +31,7 @@ web = [
 name = "window_kit"
 
 [dependencies]
+atomic-write-kit = { workspace = true }
 path-kit = { workspace = true }
 paint-kit = { workspace = true }
 scene-kit = { workspace = true }

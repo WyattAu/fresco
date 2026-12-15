@@ -768,10 +768,11 @@ fn read_best(dir: &std::path::Path) -> u64 {
     }
 }
 
-/// Persist the best when it grew.
+/// Persist the best when it grew (crash-safe: temp file + fsync + atomic
+/// rename via atomic-write-kit, never a torn highscore.txt).
 fn write_best(dir: &std::path::Path, best: u64) {
     let path = dir.join("highscore.txt");
-    let _ = std::fs::write(path, format!("{best}\n"));
+    let _ = atomic_write::write_atomic(&path, format!("{best}\n").as_bytes());
 }
 
 /// The persisted best score under `dir` (0 when absent/unreadable).

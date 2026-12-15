@@ -18,6 +18,7 @@ boot-game = []
 android-entry = []
 
 [dependencies]
+atomic-write-kit = { workspace = true }
 winit = { version = "0.30" }
 paint-kit = { workspace = true }
 widget-kit = { workspace = true }

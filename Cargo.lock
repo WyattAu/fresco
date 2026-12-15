@@ -350,6 +350,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
+name = "atomic-write-kit"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c8746a10a06471df50b6a094d575ef138c63048881ceca24b0c829244a063d1"
+
+[[package]]
 name = "atspi"
 version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1245,6 +1251,7 @@ name = "fresco-game"
 version = "1.2.0"
 dependencies = [
  "android-activity",
+ "atomic-write-kit",
  "fresco-audio-kit",
  "fresco-ecs-kit",
  "fresco-fluid-kit",
@@ -1423,6 +1430,7 @@ dependencies = [
 name = "fresco-window-kit"
 version = "1.2.0"
 dependencies = [
+ "atomic-write-kit",
  "fresco-charts",
  "fresco-fx",
  "fresco-paint-gpu-kit",
