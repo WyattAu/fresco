@@ -63,6 +63,7 @@ widget-kit = { path = "crates/widget-kit", package = "fresco-widget-kit", versio
 window-kit = { path = "crates/window-kit", package = "fresco-window-kit", version = "1.2.0", default-features = false }
 fx = { path = "crates/fx", package = "fresco-fx", version = "1.2.0" }
 criterion = "0.7"
+atomic-write-kit = "0.1.1"
 
 [profile.release]
 lto = "fat"

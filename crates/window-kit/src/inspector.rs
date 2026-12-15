@@ -248,7 +248,7 @@ impl Inspector {
             );
         }
         let _ = writeln!(json, "], \"count\": {} }}", self.frames.len());
-        let _ = std::fs::write(self.dir.join("trace.json"), &json);
+        let _ = atomic_write::write_atomic(&self.dir.join("trace.json"), json.as_bytes());
 
         let analysis = self.analyze();
         let _ = std::fs::write(self.dir.join("analysis.txt"), &analysis);

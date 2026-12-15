@@ -1,4 +1,8 @@
 
 # cargo-vet audits file
 
-[audits]
+[[audits.atomic-write-kit]]
+who = "Wyatt Au <wyatt_au@protonmail.com>"
+criteria = "safe-to-deploy"
+version = "0.1.1"
+notes = "First-party estate crate (WyattAu/atomic-write-kit, crates/ single-kit workspace). Publisher is the estate itself; source audited via the local canon checkout and the kit's own CI gates. Consumed per ADR-0040 (named consumer: fresco window-kit trace persistence + fresco-game best-score writes)."
