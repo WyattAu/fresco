@@ -228,20 +228,23 @@ fn s05_scene_encode_vs_cpu_paint_closes_the_l2_question() {
     #[cfg(feature = "gpu")]
     {
         let mut encode_us = Vec::new();
-        for round in 0..30 {
+        for _round in 0..30 {
             let mut scratch = Surface::new(w as usize, h as usize).unwrap_or_default();
-            let mut painter = Painter::default();
             let mut rec = fresco_paint_gpu_kit::GpuPainter::new(0.25);
             let t0 = Instant::now();
             ws.paint_composition(&mut scratch, &mut rec, w, h);
-            encode_us.push(t0.elapsed().as_micros() as u128);
-            let _ = round;
+            encode_us.push(t0.elapsed().as_micros());
             drop(rec);
         }
         encode_us.sort();
         let n = encode_us.len();
-        let p50 = encode_us[n / 2] as f64 / 1000.0;
-        let p95 = encode_us[n * 95 / 100] as f64 / 1000.0;
+        let at = |frac: f64| -> f64 {
+            let idx = (frac * n as f64) as usize;
+            let us = encode_us.get(idx).copied().unwrap_or(0);
+            f64::from(u32::try_from(us).unwrap_or(u32::MAX)) / 1000.0
+        };
+        let p50 = at(0.5);
+        let p95 = at(0.95);
         eprintln!("S3/L2 ({PROFILE}): workshop scene ENCODE p50 {p50:.2}ms p95 {p95:.2}ms");
         // The gate: the encode is at most the CPU paint's own cost
         // (S-01's release p50 is ~5ms, debug p50 ~1300ms; the debug
