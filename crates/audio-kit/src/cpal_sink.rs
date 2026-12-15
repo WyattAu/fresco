@@ -78,11 +78,11 @@ impl CpalSink {
     pub fn open() -> Result<Self, CpalError> {
         let host = cpal::default_host();
         let device = host.default_output_device().ok_or(CpalError::NoDevice)?;
-        let device_name = device.name().ok();
+        let device_name = device.description().ok().map(|d| d.name().to_string());
         let supported = device
             .default_output_config()
             .map_err(|_| CpalError::NoConfig)?;
-        let sample_rate = supported.sample_rate().0;
+        let sample_rate = supported.sample_rate();
         let channels = supported.channels() as usize;
         let config = cpal::StreamConfig {
             channels: supported.channels(),
@@ -99,7 +99,7 @@ impl CpalSink {
         let error_fn = |err| eprintln!("[cpal] stream error: {err}");
         let stream = device
             .build_output_stream(
-                &config,
+                config,
                 move |out: &mut [f32], _info: &cpal::OutputCallbackInfo| {
                     callback_queue.pull(out, channels);
                 },
