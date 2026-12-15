@@ -14,6 +14,7 @@ use crate::replay::replay;
 use fresco_charts::ChartFx;
 use paint_kit::painter::PaintBackend;
 use paint_kit::{Paint, Painter, Rect, Solid, Surface, Vec2};
+use scene_kit::{DamageTracker, FramePlan};
 use tape_kit::Rng;
 use widget_kit::DrawListPainter;
 use widget_kit::Rect2D;
@@ -283,10 +284,14 @@ pub struct LiveStrategy {
 /// up to four windows without unbounded memory (the S-03 doctrine).
 pub const MAX_WINDOWS: usize = 4;
 
-/// One window's held frame + the signature it was painted for.
+/// One window's held frame: the composited bytes of the last
+/// produced frame at these dims (the region-composited render seeds
+/// from it), plus the per-component signatures the frame was
+/// painted with (the damage plan compares against these - per
+/// window, so N windows present one state independently).
 struct FrameEntry {
-    sig: u64,
     data: Vec<u8>,
+    comp_sigs: [u64; 6],
 }
 
 /// The A-04 monitor row state for one streaming strategy.
@@ -430,6 +435,7 @@ pub struct Workshop {
     /// A-01: the dock tree driving the panel geometry (the saved
     /// layout is a corpus artifact).
     dock: Dock,
+
     /// S2: the GPU scene path (the `gpu` feature). `None` until
     /// armed and probed; chart panels record into vello scenes
     /// rendered offscreen, then copy into the CPU frame.
@@ -492,6 +498,7 @@ impl Workshop {
             }),
             strategies,
             dock: default_dock(),
+
             #[cfg(feature = "gpu")]
             charts: None,
             #[cfg(feature = "gpu")]
@@ -1130,53 +1137,178 @@ impl Workshop {
     /// surface when the frame signature changed, cache it, and
     /// return the bytes (None when skipped - the compositor holds
     /// the last frame).
-    pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
-        // Signature: cursor + tick counter + session count + the
-        // ticket state (fields, side, order log length) + the dock
-        // layout (a splitter move re-renders) + dims. The ticket is
-        // part of the visible surface - a ticket edit that misses the
-        // signature goes stale (the oracle caught exactly that).
-        let mut sig_bytes = Vec::new();
-        sig_bytes.extend_from_slice(&self.cursor.to_le_bytes());
-        sig_bytes.extend_from_slice(&self.feed.ticks().to_le_bytes());
-        sig_bytes.extend_from_slice(self.dock.save().as_bytes());
-        sig_bytes.push(0);
-        sig_bytes.extend_from_slice(
+    /// The S3 damage plan for a frame at `w` x `h`: the per-
+    /// component signatures compare against the signatures of the
+    /// CACHED frame for these dims (a missing cache entry means
+    /// everything changed - a new window or a resize repaints
+    /// fully), and every changed component invalidates its panel's
+    /// rect (the dock invalidates all panels; any change invalidates
+    /// the status bar, whose segments show the changed values). The
+    /// tracker coalesces into a [`FramePlan`] (scene-kit REQ-S2):
+    /// [`FramePlan::None`] when nothing changed, [`FramePlan::Full`]
+    /// when the regions would cost more than the blit,
+    /// [`FramePlan::Regions`] otherwise - the caller repaints each
+    /// region's content into the cached previous frame (the
+    /// strip_damage compositor model, byte-exact).
+    ///
+    /// Per window: N windows present one workspace state
+    /// independently (A-02), each with its own damage.
+    pub fn damage_plan(&mut self, w: u32, h: u32) -> (FramePlan, [u64; 6]) {
+        let mut sigs = [0_u64; 5];
+        sigs[0] = fnv64(&self.cursor.to_le_bytes());
+        sigs[1] = fnv64(&self.feed.ticks().to_le_bytes());
+        sigs[2] = fnv64(
             &u64::try_from(self.strategy_sessions())
                 .unwrap_or(0)
                 .to_le_bytes(),
         );
-        sig_bytes.extend_from_slice(self.ticket.sym().as_bytes());
-        sig_bytes.push(0);
-        sig_bytes.extend_from_slice(self.ticket.qty().as_bytes());
-        sig_bytes.push(0);
-        sig_bytes.extend_from_slice(self.ticket.price().as_bytes());
-        sig_bytes.push(0);
-        sig_bytes.push(u8::from(self.ticket.is_sell()));
-        sig_bytes.push(self.ticket.error_code());
-        sig_bytes.extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
-        sig_bytes.extend_from_slice(&w.to_le_bytes());
-        sig_bytes.extend_from_slice(&h.to_le_bytes());
-        let sig = fnv64(&sig_bytes);
-        let held = self
-            .frames
-            .get(&(w, h))
-            .is_some_and(|entry| entry.sig == sig);
-        if held {
-            self.skips += 1;
-            return None;
+        let mut ticket_bytes = Vec::new();
+        ticket_bytes.extend_from_slice(self.ticket.sym().as_bytes());
+        ticket_bytes.push(0);
+        ticket_bytes.extend_from_slice(self.ticket.qty().as_bytes());
+        ticket_bytes.push(0);
+        ticket_bytes.extend_from_slice(self.ticket.price().as_bytes());
+        ticket_bytes.push(0);
+        ticket_bytes.push(u8::from(self.ticket.is_sell()));
+        ticket_bytes.push(self.ticket.error_code());
+        ticket_bytes
+            .extend_from_slice(&u64::try_from(self.orders.len()).unwrap_or(0).to_le_bytes());
+        sigs[3] = fnv64(&ticket_bytes);
+        sigs[4] = fnv64(self.dock.save().as_bytes());
+        // The monitor panel rides the sessions (its rows stream with
+        // the ticks): slot 5 mirrors slot 2.
+        let mut comp = [0_u64; 6];
+        comp[..5].copy_from_slice(&sigs);
+        comp[5] = sigs[2];
+
+        let bar_h = 22.0_f64;
+        let panel_h = h.saturating_sub(22);
+        let rects = dock_to_rects(&self.dock, w, panel_h);
+        let rect_of = |id: usize| -> Rect {
+            rects
+                .iter()
+                .find(|(pid, _)| *pid == id)
+                .map(|(_, r)| *r)
+                .unwrap_or(Rect {
+                    x0: 0.0,
+                    y0: 0.0,
+                    x1: 0.0,
+                    y1: 0.0,
+                })
+        };
+
+        let panels = [
+            (0, rect_of(REPLAY)),
+            (1, rect_of(LADDER)),
+            (2, rect_of(BLOTTER)),
+            (3, rect_of(HEAT)),
+            (4, rect_of(TICKET)),
+            (5, rect_of(MONITOR)),
+        ];
+        let mut tracker = DamageTracker::new(8, 0.85);
+        let cached = self.frames.get(&(w, h));
+        let stale = |slot: usize| -> bool {
+            match cached {
+                None => true, // a new window paints everything
+                Some(entry) => entry.comp_sigs[slot] != sigs[slot],
+            }
+        };
+        let changed = |slot: usize| -> bool {
+            match cached {
+                // No cached frame at these dims: a new window paints
+                // its full frame.
+                None => true,
+                Some(entry) => entry.comp_sigs[slot] != comp[slot],
+            }
+        };
+        // The monitor rides the sessions (the strategy rows stream).
+        if changed(5) {
+            tracker.invalidate(rect_of(MONITOR));
         }
+        // Any component change redraws the status bar strip: its
+        // segments show the changed values.
+        if (0..5).any(changed) {
+            tracker.invalidate(Rect {
+                x0: 0.0,
+                y0: f64::from(panel_h),
+                x1: f64::from(w),
+                y1: f64::from(h),
+            });
+        }
+        // The dock's geometry covers every panel.
+        if (0..5).any(stale) {
+            for (_, rect) in &panels {
+                tracker.invalidate(*rect);
+            }
+        }
+        for (slot, (_, rect)) in panels.iter().enumerate() {
+            if slot != 5 && changed(slot) {
+                tracker.invalidate(*rect);
+            }
+        }
+
+        let viewport = Rect {
+            x0: 0.0,
+            y0: 0.0,
+            x1: f64::from(w),
+            y1: f64::from(h),
+        };
+        (tracker.take_plan(viewport), comp)
+    }
+
+    /// The CPU+GPU render entry: the S3 damage plan decides between
+    /// skip (None returned - the compositor holds the last frame),
+    /// the full repaint, and the region-composited repaint (the
+    /// cached previous frame seeded, the full composition clipped to
+    /// each damaged region). The returned bytes are the presented
+    /// frame.
+    pub fn render(&mut self, w: u32, h: u32) -> Option<&[u8]> {
+        // S3: the damage plan drives the render. None - nothing
+        // changed, skip (the compositor holds the last frame). Full -
+        // repaint everything. Regions - repaint only the damaged
+        // regions into the cached previous frame (the compositor
+        // model, byte-exact per the strip_damage proof), then present
+        // the whole cached frame.
+        let (plan, comp_sigs) = self.damage_plan(w, h);
         let mut surface = Surface::new(w as usize, h as usize).unwrap_or_default();
-        let mut painter = Painter::default();
-        self.paint_composition(&mut surface, &mut painter, w, h);
+        match plan {
+            FramePlan::None => {
+                self.skips += 1;
+                return None;
+            }
+            FramePlan::Full => {
+                let mut painter = Painter::default();
+                self.paint_composition(&mut surface, &mut painter, w, h);
+            }
+            FramePlan::Regions(regions) => {
+                // Seed with the cached previous frame: the undamaged
+                // regions keep their bytes.
+                if let Some(prev) = self.frames.get(&(w, h)) {
+                    surface.data_mut().copy_from_slice(&prev.data);
+                }
+                let mut painter = Painter::default();
+                for region in regions {
+                    // Pixel-aligned clip (the strip_damage lesson).
+                    let clip = Rect {
+                        x0: region.x0.floor(),
+                        y0: region.y0.floor(),
+                        x1: region.x1.ceil(),
+                        y1: region.y1.ceil(),
+                    };
+                    painter.push_clip(clip);
+                    self.paint_composition(&mut surface, &mut painter, w, h);
+                    painter.pop_clip();
+                }
+            }
+        }
         if !self.frames.contains_key(&(w, h)) && self.frames.len() >= MAX_WINDOWS {
             self.frames.clear();
         }
         self.frames.insert(
             (w, h),
             FrameEntry {
-                sig,
                 data: surface.data().to_vec(),
+                comp_sigs,
             },
         );
         self.renders += 1;

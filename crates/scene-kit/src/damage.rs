@@ -116,7 +116,15 @@ pub fn merge_overlapping(rects: Vec<Rect>) -> Vec<Rect> {
                     (Some(a), Some(b)) => (*a, *b),
                     _ => break,
                 };
-                if a.intersect(b).is_some() {
+                // Touching rects (a zero-area intersection) do NOT
+                // merge: a tiled dashboard's panels touch, and a
+                // cascade through shared edges would collapse every
+                // plan to Full - merging requires actual overlap.
+                let overlapping = match a.intersect(b) {
+                    Some(clipped) => clipped.area() > 0.0,
+                    None => false,
+                };
+                if overlapping {
                     let u = a.union(b);
                     if let Some(slot) = out.get_mut(i) {
                         *slot = u;

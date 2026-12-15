@@ -17,6 +17,7 @@ fresco-charts = { workspace = true }
 paint-kit = { workspace = true }
 tape-kit = { workspace = true }
 widget-kit = { workspace = true }
+scene-kit = { workspace = true }
 fresco-paint-gpu-kit = { workspace = true, optional = true }
 vello = { version = "0.12", optional = true }
 web-sys = { version = "0.3", optional = true, features = [
