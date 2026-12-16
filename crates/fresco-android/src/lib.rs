@@ -14,7 +14,7 @@
 pub mod scene;
 pub mod widgets_screen;
 
-use window_kit::inspector::Inspector;
+use window_kit::inspector::{Inspector, open_append, write_row};
 
 use paint_kit::{Painter, Surface};
 use winit::application::ApplicationHandler;
@@ -177,15 +177,13 @@ impl ShowcaseApp {
         // input event), and an unflushed buffer would be lost to a
         // Freecess freeze or process kill.
         if let Some(pf) = self.pacing_file.as_mut() {
-            use std::io::Write;
             let row = format!(
                 "{},{},{}\n",
                 self.frame,
                 paint_us,
                 u64::try_from((self.fps * 1000.0) as i64).unwrap_or(0)
             );
-            let _ = pf.write_all(row.as_bytes());
-            let _ = pf.flush();
+            write_row(pf, &row);
         }
         if self.frame.is_multiple_of(120) {
             println!(
@@ -256,16 +254,11 @@ impl ApplicationHandler for ShowcaseApp {
                 // File-based pacing capture: survives logcat rotation.
                 let pacing_path = std::path::Path::new(&dir).join("pacing.csv");
                 let _ = std::fs::create_dir_all(std::path::Path::new(&dir));
-                self.pacing_file = std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&pacing_path)
+                self.pacing_file = open_append(&pacing_path)
                     .map_err(|e| println!("[fresco] pacing open: {e}"))
                     .ok();
                 if let Some(pf) = self.pacing_file.as_mut() {
-                    use std::io::Write;
-                    let _ = pf.write_all(b"frame,paint_us,fps_milli\n");
-                    let _ = pf.flush();
+                    write_row(pf, "frame,paint_us,fps_milli\n");
                 }
                 self.clock = std::time::Instant::now();
             }

@@ -381,3 +381,23 @@ pub fn write_bmp24(path: &Path, rgba8: &[u8], width: usize, height: usize) -> st
     }
     std::fs::write(path, out)
 }
+
+/// Open `path` in append mode, creating the file if missing. Errors
+/// are returned to the caller, which tags and logs them (best-effort
+/// capture: a failed pacing log never fails the run).
+pub fn open_append(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+}
+
+/// Write one CSV row to `file` and flush it immediately: buffered rows
+/// would be lost to an abrupt process kill (Android Freecess freeze),
+/// so the flush rides every row. Best-effort: write or flush errors
+/// drop the row rather than fail the run.
+pub fn write_row(file: &mut std::fs::File, row: &str) {
+    use std::io::Write;
+    let _ = file.write_all(row.as_bytes());
+    let _ = file.flush();
+}

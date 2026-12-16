@@ -12,6 +12,8 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
+use window_kit::inspector::{open_append, write_row};
+
 use crate::KestrelPanel;
 
 use fresco_game::game::{GameScreen, HudButton, hud_button_at};
@@ -149,10 +151,8 @@ impl KestrelApp {
         // Pacing row: frame,paint_us. Flushed per row.
         self.frame += 1;
         if let Some(pf) = self.pacing_file.as_mut() {
-            use std::io::Write;
             let row = format!("{},{}\n", self.frame, paint_us);
-            let _ = pf.write_all(row.as_bytes());
-            let _ = pf.flush();
+            write_row(pf, &row);
         }
         if self.frame.is_multiple_of(120) {
             println!("[kestrel] frame {} paint {}us", self.frame, paint_us);
@@ -244,16 +244,11 @@ impl ApplicationHandler for KestrelApp {
                 let _ = std::fs::create_dir_all(&dir);
                 self.capture_dir = Some(dir.clone());
                 let pacing_path = dir.join("pacing.csv");
-                self.pacing_file = std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&pacing_path)
+                self.pacing_file = open_append(&pacing_path)
                     .map_err(|e| println!("[kestrel] pacing open: {e}"))
                     .ok();
                 if let Some(pf) = self.pacing_file.as_mut() {
-                    use std::io::Write;
-                    let _ = pf.write_all(b"frame,paint_us\n");
-                    let _ = pf.flush();
+                    write_row(pf, "frame,paint_us\n");
                 }
             }
             Err(e) => println!("[kestrel] create_window: {e}"),
