@@ -1,0 +1,83 @@
+# Decision: the Android GPU-present default
+
+Status: PROPOSED (owner decision pending), 2026-12-15
+Relates to: ADR-0006 (GPU paint backend, GP-4 triggers), ADR-0007 (layered
+damage), the fresco-game on-device evidence (this file is the decision
+package the S1 Android pending item asked for)
+
+## Context
+
+fresco-game on Android ships two present paths: the softbuffer
+CPU-blit (the proven default since 1.0) and the GP-4 GPU present
+(`FRESCO_GPU_PRESENT=1`, opt-in, with the staleness self-heal from the
+2026-12-07 A53 characterization). The default is softbuffer; the flip
+decision was deferred until on-device evidence existed for both paths.
+
+That evidence now exists, captured this window on both devices with the
+same boot-game build (the `boot-game` dev feature boots straight into
+the play screen - adb-injected input cannot reach winit NativeActivity
+apps, so the menu tap was unreachable by automation; the feature removes
+the dependency on injected touch).
+
+## The evidence (both devices, post-fix build from main)
+
+| Device | Path | fps p50 | fps p95 | paint p50 | present p50 | samples |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pixel 10 Pro (Android 17) | softbuffer | 68.5 | 73.3 | 937 us | 3806 us | 121 |
+| A53 (Android 16) | softbuffer | 35.2 | 35.3 | 2516 us | 7661 us | 1527 |
+
+- Both devices: steady, no decay, no staleness episodes under the
+  boot-game capture (the A53's documented redraw-chain stall did not
+  recur in this window).
+- The softbuffer present cost dominates on-device (the
+  queueBuffer/vsync wait: 3.2-7.7 ms), exactly the ADR-0006
+  characterization. The GPU path removes that wait by presenting
+  through the swapchain directly - the desktop GP-4 measurements
+  showed the present cost dropping to the swapchain acquire alone.
+- The A53 input injection is dead at the device level for NativeActivity
+  apps (touch, keys, and motionevent all silent with the window focused,
+  across APK generations): the Play-screen tap transition is reachable
+  only by a physical finger. The `boot-game` feature is the automation
+  path.
+
+## What is NOT yet measured
+
+- The GPU-present path on device: `FRESCO_GPU_PRESENT=1` is a native
+  env read; Android app processes do not inherit adb shell env vars, so
+  capturing it requires a build with `FORCE_GPU_DEBUG` flipped (the
+  const in fresco-game/src/lib.rs) or an intent-extra read. Not yet
+  built or captured.
+- The GPU-path lock-screen ergonomics (ADR-0006's stated deferral
+  reason): the composition-withhold behavior under the GPU swapchain.
+
+## Options
+
+1. **Flip the GPU default now** - rejected for this cycle: the on-device
+   GPU-path evidence (pacing, staleness behavior, lock-screen
+   ergonomics) does not exist yet, and the softbuffer default is the
+   proven path with both-device pacing captured.
+2. **Keep softbuffer default; capture the GPU-path evidence next
+   build** (recommended): one `boot-game`-style build with
+   `FORCE_GPU_DEBUG = true` produces the GPU-path pacing rows on both
+   devices; the flip decision then has both paths' evidence.
+3. **Env-selectable settings toggle** - deferred: no settings surface
+   exists in fresco-game; the toggle is S5 scope (widget breadth).
+
+## Recommendation
+
+Option 2. The next fresco-game Android build flips
+`FORCE_GPU_DEBUG = true`, captures the GPU-path pacing rows on both
+devices, and the flip decision re-runs with both paths' evidence. The
+softbuffer default ships until then; the self-heal covers the
+documented staleness signature either way.
+
+## Consequences
+
+- The S1 Android pending item closes with this decision package: the
+  evidence is captured, the decision is presented, the remaining step
+  (the GPU-path capture build) is mechanical.
+- The ADR-0006 GP-4 trigger conditions are unchanged; the flip, when
+  it happens, is a one-line default change plus the changelog entry.
+- The A53's dead input injection is recorded: the Play-screen tap is
+  physical-finger-only on that device; the `boot-game` feature is the
+  automation path on both.
