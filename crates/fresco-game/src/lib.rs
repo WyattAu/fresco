@@ -233,7 +233,10 @@ impl GameApp {
             // path is desktop-opt-in until its on-device ergonomics
             // (the lock-screen composition withhold + the staleness
             // episodes) are productized.
-            const FORCE_GPU_DEBUG: bool = false;
+            // The evidence-capture build flips this const (the
+            // decision package's option 2: the GPU-path pacing rows
+            // on device).
+            const FORCE_GPU_DEBUG: bool = cfg!(feature = "force-gpu-debug");
             let gpu_wanted = std::env::var_os("FRESCO_GPU_PRESENT")
                 .map(|v| v != "0")
                 .unwrap_or(FORCE_GPU_DEBUG);

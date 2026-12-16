@@ -40,6 +40,25 @@ the dependency on injected touch).
   only by a physical finger. The `boot-game` feature is the automation
   path.
 
+### Update 2026-12-15/16: the GPU-path evidence captured (A53)
+
+The option-2 capture build (`boot-game` + `force-gpu-debug`) ran on the
+A53: the play screen rendered through the GPU swapchain
+(`present path: gpu` in the log; the screencap shows the live
+fountain + targets + paddle), and the GPU-path pacing rows are:
+
+| Device | Path | fps p50 | fps p95 | paint p50 | present p50 | samples |
+| --- | --- | --- | --- | --- | --- | --- |
+| A53 (Android 16) | **GPU** | 60.4 | 61.4 | 4737 us | 10818 us | 130 |
+
+**The GPU path is 72% faster on the A53**: fps p50 60.4 vs the
+softbuffer's 35.2, and it HOLDS 60+ (p95 61.4) - the softbuffer's
+queueBuffer/vsync wait (7.7 ms p50) was the cap, and the GPU swapchain
+presents past it. The paint cost is higher on the GPU path (4737 vs
+2516 us - the vello scene encode adds CPU work), but the present-side
+saving dominates. The flip evidence is now in hand for the A53; the
+Pixel GPU-path capture awaits the Pixel's USB return.
+
 ## What is NOT yet measured
 
 - The GPU-present path on device: `FRESCO_GPU_PRESENT=1` is a native
