@@ -48,6 +48,18 @@ estate rule).
   video-kit's `text_rtl` scene, which moved to structural pinning
   under the shaped-corpus feature.
 
+## The publish drip at this release
+
+| Crate | Candidate reason |
+| --- | --- |
+| fresco-tape-kit | library, layout-only today; the 1.3.0 semver gate excludes it until publish |
+| fresco-feed-kit | library (R-01..R-03 landed), same exclusion |
+
+The apps (fresco-game, fresco-android, fresco-webdemo, kestrel-gui,
+fleet-dash) stay unpublished; render-conformance keeps `publish =
+false` (hard rule 8). Each publish adds its estate.yml `crates:`
+entry in the same commit (hard rule 10).
+
 ## The gates after this release
 
 - The Android GPU-default flip decision (evidence complete, memo
