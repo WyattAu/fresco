@@ -245,8 +245,13 @@ impl DrawListPainter<'_> {
         use std::cell::RefCell;
         use text_kit::{LayoutQuery, TextEngine};
         thread_local! {
-            static ENGINE: RefCell<text_kit::parley_backend::ParleyEngine> =
-                RefCell::new(text_kit::parley_backend::ParleyEngine::new());
+            // REQ-T6: repeat labels (same text, size, direction)
+            // answer from the shaping cache across frames.
+            static ENGINE: RefCell<
+                text_kit::cache::CachedTextEngine<text_kit::parley_backend::ParleyEngine>,
+            > = RefCell::new(text_kit::cache::CachedTextEngine::new(
+                text_kit::parley_backend::ParleyEngine::new(),
+            ));
         }
         let result = ENGINE.with(|engine| {
             engine.borrow_mut().layout(&LayoutQuery {

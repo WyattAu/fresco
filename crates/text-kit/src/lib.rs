@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 pub mod atlas;
+pub mod cache;
 pub mod fake;
 pub mod microfont;
 
@@ -26,6 +27,7 @@ pub mod parley_backend;
 pub mod realfont;
 
 pub use atlas::{GlyphAtlas, GlyphBitmap, GlyphKey, GlyphRasterizer};
+pub use cache::{CachedTextEngine, DEFAULT_CAPACITY, ShapingCache};
 pub use fake::FakeEngine;
 pub use microfont::{micro_bitmap, micro_coverage, micro_glyph_id};
 

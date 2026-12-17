@@ -135,6 +135,12 @@ A lower layer must never name a higher layer's types.
 - REQ-T4 (atlas eviction): a full atlas evicts least-recently-used glyphs
   and accepts new placements afterwards.
   Oracle: `cargo test -p text-kit atlas_lru_eviction`.
+- REQ-T6 (shaping cache): a cached engine answers repeat queries
+  byte-identically to the bare engine (cache-cold equals cache-warm);
+  the bound evicts least-recently-used entries without changing
+  answers; distinct parameters never collide across the layout and
+  shape paths, which cache independently.
+  Oracle: `cargo test -p text-kit cache_is_invisible_cold_vs_warm`.
 - REQ-G1 (linear gradient): stop interpolation is premultiplied lerp with
   clamped t; projection uses only the axis component.
   Oracle: `cargo test -p paint-kit gradient`.
