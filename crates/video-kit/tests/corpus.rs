@@ -353,10 +353,11 @@ fn baselines() -> Vec<(&'static str, [u64; FRAMES as usize])> {
     ]
 }
 
-/// RTL text leg: a Hebrew title (logical order per-char under the
-/// default render; bidi-correct under shaping) plus a mixed-script
-/// label. Pinned per-frame under the default corpus; structural
-/// under shaped-corpus.
+/// RTL text leg: a Hebrew title plus a mixed-script label, both
+/// shape-rendered since the run-aware caret work (the former
+/// mixed-direction bail is gone). Structural under shaped-corpus
+/// (font-stack dependent); the per-frame keys below apply only to
+/// the default per-char render.
 fn text_rtl(t: f64, surface: &mut Surface) {
     use widget_kit::{Size2D, WidgetColors, WidgetKind, WidgetTree, paint_tree};
     surface.fill_solid([18, 20, 28, 255]);
@@ -384,7 +385,7 @@ fn text_rtl(t: f64, surface: &mut Surface) {
 /// font-stack dependent: they are pinned only for the default
 /// (per-char, embedded-font) render, and only asserted structurally
 /// under the shaped-corpus feature.
-const TEXT_SCENES: [&str; 2] = ["widgets", "scene_plan"];
+const TEXT_SCENES: [&str; 3] = ["widgets", "scene_plan", "text_rtl"];
 
 /// Oracle (REQ-V4): every corpus scene is deterministic and matches
 /// the checked-in per-frame keys - any renderer output change diffs
