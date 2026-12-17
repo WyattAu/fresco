@@ -290,4 +290,88 @@ mod tests {
         }
         hash
     }
+
+    /// Oracle (REQ-T7, RTL leg): a pure-RTL line's first logical
+    /// cluster leads at the line's RIGHT edge; the hit test near that
+    /// edge returns it.
+    #[test]
+    fn rtl_caret_leads_at_the_right_edge() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let mut engine = ParleyEngine::new();
+        let result = engine.layout(&LayoutQuery {
+            text: "\u{5e9}\u{5dc}\u{5d5}\u{5dd}", // shalom
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            max_width: None,
+            line_height: 20.0,
+        });
+        let width = result.lines.first().map(|l| l.width).unwrap_or(0.0);
+        assert!(width > 0.0, "shaped line has width");
+        let first_byte = 0_usize;
+        let caret = result.caret_x_for_byte(first_byte).unwrap_or(f64::NAN);
+        assert!(
+            (caret - width).abs() < 1.0,
+            "RTL first-cluster caret {caret} sits at the right edge {width}"
+        );
+        let hit = result.cluster_at_x(0, width - 1.0);
+        assert_eq!(hit, Some(0), "hit test near the right edge returns byte 0");
+    }
+
+    /// Oracle (REQ-T7, mixed-direction pin): in an LTR-base line the
+    /// latin clusters lead from the left, the embedded RTL run trails
+    /// to their right with its caret at its own right edge, and the
+    /// geometry is deterministic across engines.
+    #[test]
+    fn mixed_direction_caret_pins() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let text = "ab \u{5e9}\u{5d5}";
+        let mut a = ParleyEngine::new();
+        let mut b = ParleyEngine::new();
+        let query = LayoutQuery {
+            text,
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            max_width: None,
+            line_height: 20.0,
+        };
+        let ra = a.layout(&query);
+        let rb = b.layout(&query);
+        let ea = ra.cluster_edges(0).unwrap_or_default();
+        let eb = rb.cluster_edges(0).unwrap_or_default();
+        assert_eq!(ea, eb, "geometry is deterministic across engines");
+        // Latin clusters: LTR edges, caret before byte 0 at the origin.
+        assert_eq!(
+            ra.caret_x_for_byte(0),
+            Some(0.0),
+            "LTR base starts at the origin"
+        );
+        // The Hebrew run occupies the right portion of the line; its
+        // first logical cluster (byte 3, after "ab ") has its caret at
+        // its own right edge, past the latin cells.
+        let hebrew_byte = 3_usize;
+        let caret_hebrew = ra.caret_x_for_byte(hebrew_byte).unwrap_or(f64::NAN);
+        let latin_end = ea
+            .iter()
+            .filter(|edge| edge.cluster < 3)
+            .map(|edge| edge.x_right)
+            .fold(0.0_f64, f64::max);
+        assert!(
+            caret_hebrew > latin_end,
+            "hebrew caret {caret_hebrew} sits right of the latin run end {latin_end}"
+        );
+        // The Hebrew cell containing the widest x is the first
+        // logical cluster (RTL reads right to left).
+        let width = ra.lines.first().map(|l| l.width).unwrap_or(0.0);
+        assert_eq!(
+            ra.cluster_at_x(0, width - 1.0),
+            Some(hebrew_byte as u32),
+            "rightmost cell is the first hebrew cluster"
+        );
+    }
 }

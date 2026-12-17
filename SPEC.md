@@ -141,6 +141,13 @@ A lower layer must never name a higher layer's types.
   answers; distinct parameters never collide across the layout and
   shape paths, which cache independently.
   Oracle: `cargo test -p text-kit cache_is_invisible_cold_vs_warm`.
+- REQ-T7 (caret geometry): per-cluster visual edges are run-aware
+  (LTR runs read left to right, RTL runs right to left within their
+  slice); the caret before a cluster sits at its logical leading
+  edge (pure-RTL lines lead at the right edge); hit tests invert the
+  carets; mixed-direction lines need no direction bail.
+  Oracle: `cargo test -p text-kit rtl_caret_leads_at_the_right_edge`
+  and `cargo test -p text-kit mixed_direction_caret_pins`.
 - REQ-G1 (linear gradient): stop interpolation is premultiplied lerp with
   clamped t; projection uses only the axis component.
   Oracle: `cargo test -p paint-kit gradient`.

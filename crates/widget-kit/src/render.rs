@@ -265,39 +265,26 @@ impl DrawListPainter<'_> {
         let Some(line) = result.lines.first() else {
             return false;
         };
-        let Some(glyphs) = result.glyphs.get(line.glyphs.start..line.glyphs.end) else {
+        if line.glyphs.is_empty() {
             return false;
-        };
-        let Some(first) = glyphs.first() else {
-            return false;
-        };
-        let rtl = first.rtl;
-        if glyphs.iter().any(|glyph| glyph.rtl != rtl) {
-            return false; // mixed directions need per-run placement
         }
+        let Some(edges) = result.cluster_edges(0) else {
+            return false;
+        };
         let baseline_y = rect.y + (rect.height * 0.5) + (px_size * 0.35);
         let start_x = rect.x + 2.0;
-        let total = line.width;
-        let mut consumed = 0.0_f64;
-        for glyph in glyphs {
+        for edge in edges {
             // The char under the glyph's cluster (floor to a char
-            // boundary). Clusters arrive in visual order: LTR lines
-            // place left-to-right, RTL lines right-to-left.
-            let mut idx = (glyph.cluster as usize).min(text.len());
+            // boundary). Edges are run-aware: mixed-direction lines
+            // place per run (REQ-T7), so no direction bail here.
+            let mut idx = (edge.cluster as usize).min(text.len());
             while idx > 0 && !text.is_char_boundary(idx) {
                 idx -= 1;
             }
             let Some(ch) = text[idx..].chars().next() else {
                 continue;
             };
-            let x0 = if glyph.rtl {
-                consumed += glyph.x_advance;
-                start_x + total - consumed
-            } else {
-                let x = start_x + consumed;
-                consumed += glyph.x_advance;
-                x
-            };
+            let x0 = start_x + edge.x_left;
             let rg = text_kit::realfont::glyph(ch, px_size);
             match rg {
                 Some(g) => {

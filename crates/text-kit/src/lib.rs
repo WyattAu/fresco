@@ -19,6 +19,7 @@
 
 pub mod atlas;
 pub mod cache;
+pub mod caret;
 pub mod fake;
 pub mod microfont;
 
