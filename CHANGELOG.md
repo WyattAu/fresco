@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## Unreleased
+
+Everything since 1.2.0 (the quant catalog, S1-S4 of the 2027
+roadmap). Proposed as 1.3.0 - ratification renames this section
+(the release-notes draft: docs/RELEASE-NOTES-1.3.0-draft.md).
+
+Additive highlights:
+
+- **GPU effects in the present path** (S1): the GP-5 effect set
+  composes in `present_scene` at 0/0.00 parity vs the CPU raster;
+  Android pacing evidence for both devices, browser glass card
+  build-verified across the wasm gates.
+- **Gradients, shadows, charts on the scene path** (S2): premultiplied
+  gradient brushes (0/0.49), onion-stack shadows (0/0.05), charts
+  scene-path parity (0/0.01); the premul double-premultiply GPU bug
+  fixed (found by the corpus the same arc).
+- **Damage depth** (S3): L1 partial uploads (device-space oracle,
+  stale-region contract), the workshop damage-plan derivation
+  (per-window comp_sigs, semantic panel-component pairing), and L2
+  closed by measurement (the scene encode at 54 ms p50 makes full
+  re-record the winning strategy - no incremental cache wall).
+- **Text depth** (S4): the shaping cache (REQ-T6, cache-cold equals
+  cache-warm), run-aware caret geometry with hit tests (REQ-T7,
+  mixed-direction render with no bail), registered font chains and
+  honored letter spacing (REQ-T8).
+- **Trust infra**: the boot-game Android automation feature (adb
+  injection cannot reach NativeActivity apps), the force-gpu-debug
+  capture feature, atomic-write-kit adoption (crash-safe trace and
+  best-score writes), cpal 0.18 and vello_common 0.2 -> 0.5 merges
+  through the full gate matrix.
+
 ## 1.2.0 (2026-12-09)
 
 The browser-present release, plus the backend-agnostic sprite

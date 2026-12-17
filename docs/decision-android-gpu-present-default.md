@@ -59,6 +59,20 @@ presents past it. The paint cost is higher on the GPU path (4737 vs
 saving dominates. The flip evidence is now in hand for the A53; the
 Pixel GPU-path capture awaits the Pixel's USB return.
 
+### The flip options (complete matrix, ratification-ready)
+
+| Option | Pixel 10 Pro | A53 | Risk |
+| --- | --- | --- | --- |
+| A. Blanket flip now | untested GPU path on the primary demo device | strong evidence | the Pixel's softbuffer already holds 68.5 fps; a GPU regression there would be invisible until first run |
+| B. Per-tier default (GPU below a perf tier) | keeps softbuffer | flips | introduces device-tier logic; two code paths to test forever |
+| C. Flip after the Pixel GPU capture lands | captured first | strong evidence | waits on the Pixel's USB return (ops) |
+
+Recommendation: **C**, with A as the fallback if the Pixel stays
+unavailable at release time - the Pixel's softbuffer evidence says
+it does not need the flip, and an untested default on the demo
+device is the one risk the evidence does not cover. The A53 gains
+either way.
+
 ## What is NOT yet measured
 
 - The GPU-present path on device: `FRESCO_GPU_PRESENT=1` is a native
