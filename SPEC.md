@@ -148,6 +148,13 @@ A lower layer must never name a higher layer's types.
   carets; mixed-direction lines need no direction bail.
   Oracle: `cargo test -p text-kit rtl_caret_leads_at_the_right_edge`
   and `cargo test -p text-kit mixed_direction_caret_pins`.
+- REQ-T8 (font chains and spacing): a registered CSS family source
+  (single family or an ordered chain) overrides the sans-serif
+  default; a chain whose first family is missing falls through with
+  byte-identical cluster coverage; non-zero letter spacing widens
+  advances (no longer silently dropped).
+  Oracle: `cargo test -p text-kit chain_falls_through_to_next_family`
+  and `cargo test -p text-kit letter_spacing_widens_advances`.
 - REQ-G1 (linear gradient): stop interpolation is premultiplied lerp with
   clamped t; projection uses only the axis component.
   Oracle: `cargo test -p paint-kit gradient`.

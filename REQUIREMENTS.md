@@ -67,6 +67,7 @@ Traceability for the fresco engine. REQ identifiers match `SPEC.md` section
 - REQ-T4 LRU eviction keeps the atlas placeable.
 - REQ-T6 shaping cache is invisible (cache-cold equals cache-warm).
 - REQ-T7 run-aware caret geometry: RTL leads at the right edge; hit tests invert carets.
+- REQ-T8 registered font chains fall through cleanly; letter spacing honored.
 - Parley backend (feature `parley`) compiles; glyph fidelity is gated by
   font-conformance at the estate level, not here.
 

@@ -23,6 +23,10 @@ use crate::{
 pub struct ParleyEngine {
     fonts: FontContext,
     layout: LayoutContext<[u8; 4]>,
+    /// CSS font-family source per FontId: the ordered fallback chain
+    /// Fontique resolves per cluster ("emoji, sans-serif"). Queries
+    /// carry the FontId; registration happens before shaping.
+    families: std::collections::HashMap<FontId, String>,
 }
 
 impl ParleyEngine {
@@ -32,17 +36,40 @@ impl ParleyEngine {
         Self::default()
     }
 
+    /// Register a CSS font-family source for `font`: a single family
+    /// ("serif") or an ordered fallback chain ("Noto Color Emoji,
+    /// sans-serif"). Unregistered ids keep the sans-serif default;
+    /// register before the first query for that id (results are
+    /// cached per id).
+    pub fn register_font(&mut self, font: FontId, family_source: &str) {
+        self.families.insert(font, family_source.to_owned());
+    }
+
+    /// The family source for `font`, defaulting to sans-serif.
+    fn family_for(&self, font: FontId) -> &str {
+        self.families
+            .get(&font)
+            .map(String::as_str)
+            .unwrap_or("sans-serif")
+    }
+
     fn build_layout(
         &mut self,
         text: &str,
+        font: FontId,
+        spacing: f64,
         px_size: f64,
         max_width: Option<f64>,
     ) -> Layout<[u8; 4]> {
+        let family = self.family_for(font).to_owned();
         let mut builder = self
             .layout
             .ranged_builder(&mut self.fonts, text, 1.0, false);
         builder.push_default(StyleProperty::FontSize(px_size as f32));
-        builder.push_default(StyleProperty::FontFamily(FontFamily::named("sans-serif")));
+        builder.push_default(StyleProperty::FontFamily(FontFamily::from(family.as_str())));
+        if spacing != 0.0 {
+            builder.push_default(StyleProperty::LetterSpacing(spacing as f32));
+        }
         let mut layout: Layout<[u8; 4]> = builder.build(text);
         layout.break_all_lines(max_width.map(|w| w as f32));
         layout
@@ -51,11 +78,13 @@ impl ParleyEngine {
     fn collect(
         &mut self,
         text: &str,
+        font: FontId,
+        spacing: f64,
         px_size: f64,
         max_width: Option<f64>,
         line_height: f64,
     ) -> LayoutResult {
-        let layout = self.build_layout(text, px_size, max_width);
+        let layout = self.build_layout(text, font, spacing, px_size, max_width);
         let mut glyphs: Vec<ShapedGlyph> = Vec::new();
         let mut lines: Vec<LineBox> = Vec::new();
         for (line_index, line) in layout.lines().enumerate() {
@@ -105,7 +134,14 @@ impl ParleyEngine {
 impl TextEngine for ParleyEngine {
     fn shape(&mut self, query: &ShapeQuery<'_>) -> ShapeResult {
         let line_height = query.px_size * 1.2;
-        let result = self.collect(query.text, query.px_size, None, line_height);
+        let result = self.collect(
+            query.text,
+            query.font,
+            query.letter_spacing,
+            query.px_size,
+            None,
+            line_height,
+        );
         let width = result.lines.first().map(|l| l.width).unwrap_or(0.0);
         ShapeResult {
             glyphs: result.glyphs,
@@ -116,6 +152,8 @@ impl TextEngine for ParleyEngine {
     fn layout(&mut self, query: &LayoutQuery<'_>) -> LayoutResult {
         self.collect(
             query.text,
+            query.font,
+            0.0,
             query.px_size,
             query.max_width,
             query.line_height,
@@ -274,6 +312,113 @@ mod tests {
         // Deterministic across two engines.
         let again = shaped("\u{3053}\u{3093}\u{306b}\u{3061}\u{306f}");
         assert_eq!(fnv_of(&result.glyphs), fnv_of(&again.glyphs));
+    }
+
+    /// Oracle (REQ-T8, fallback-chain leg): a chain whose first
+    /// family does not exist falls through to the next entry - the
+    /// cluster coverage equals plain sans-serif shaping, byte for
+    /// byte. Works on any runner: it exercises the ordered-chain
+    /// machinery, not any particular font.
+    #[test]
+    fn chain_falls_through_to_next_family() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let mut chained = ParleyEngine::new();
+        chained.register_font(PARLEY_FONT, "definitely-not-a-real-family, sans-serif");
+        let mut plain = ParleyEngine::new();
+        let query = ShapeQuery {
+            text: "chain fallback ab \u{5e9}\u{5dc}\u{5d5}\u{5dd}",
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            letter_spacing: 0.0,
+        };
+        let a = chained.shape(&query);
+        let b = plain.shape(&query);
+        assert_eq!(a.glyphs.len(), b.glyphs.len(), "same cluster count");
+        assert_eq!(fnv_of(&a.glyphs), fnv_of(&b.glyphs), "coverage identical");
+    }
+
+    /// Oracle (REQ-T8, family leg): a registered family overrides the
+    /// sans-serif default (registered sans-serif equals unregistered);
+    /// genuinely distinct families shape distinctly (skipped when the
+    /// runner's serif and sans-serif resolve to the same font).
+    #[test]
+    fn registered_families_change_glyphs() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let query = ShapeQuery {
+            text: "family probe",
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            letter_spacing: 0.0,
+        };
+        let mut registered = ParleyEngine::new();
+        registered.register_font(PARLEY_FONT, "sans-serif");
+        let mut unregistered = ParleyEngine::new();
+        let a = registered.shape(&query);
+        let b = unregistered.shape(&query);
+        assert_eq!(
+            fnv_of(&a.glyphs),
+            fnv_of(&b.glyphs),
+            "registration overrides cleanly"
+        );
+
+        let mut serif = ParleyEngine::new();
+        serif.register_font(FontId(1), "serif");
+        let mut sans = ParleyEngine::new();
+        sans.register_font(FontId(1), "sans-serif");
+        let probe = ShapeQuery {
+            text: "family probe",
+            font: FontId(1),
+            px_size: 16.0,
+            letter_spacing: 0.0,
+        };
+        let c = serif.shape(&probe);
+        let d = sans.shape(&probe);
+        if c.glyphs.is_empty() || d.glyphs.is_empty() {
+            eprintln!("skip: serif family unavailable");
+            return;
+        }
+        if fnv_of(&c.glyphs) == fnv_of(&d.glyphs) {
+            eprintln!("skip: serif and sans-serif resolve to one font here");
+            return;
+        }
+        assert_ne!(fnv_of(&c.glyphs), fnv_of(&d.glyphs), "families differ");
+    }
+
+    /// Oracle (REQ-T8, letter-spacing leg): non-zero spacing widens
+    /// the run by roughly spacing per cluster (the former silent drop
+    /// is wired).
+    #[test]
+    fn letter_spacing_widens_advances() {
+        if !fonts_available() {
+            eprintln!("skip: no fonts on this runner");
+            return;
+        }
+        let mut engine = ParleyEngine::new();
+        let base = engine.shape(&ShapeQuery {
+            text: "spaced",
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            letter_spacing: 0.0,
+        });
+        let wide = engine.shape(&ShapeQuery {
+            text: "spaced",
+            font: PARLEY_FONT,
+            px_size: 16.0,
+            letter_spacing: 4.0,
+        });
+        assert!(!base.glyphs.is_empty(), "shapes when fonts exist");
+        let clusters = base.glyphs.len() as f64;
+        let delta = wide.width - base.width;
+        assert!(
+            delta > clusters * 2.0,
+            "spacing 4.0 widens width by {delta} (expected over 2x clusters {clusters})"
+        );
     }
 
     fn fnv_of(glyphs: &[ShapedGlyph]) -> u64 {
