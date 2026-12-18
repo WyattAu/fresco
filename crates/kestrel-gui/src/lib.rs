@@ -275,6 +275,24 @@ impl KestrelPanel {
         Some((mx, y, mw, widget_kit::MENU_ROW_H))
     }
 
+    /// The Play control's laid-out rect (oracle + routing use).
+    ///
+    /// Compatibility accessor: the Button pair became the menu; this
+    /// is the Play row's rect (`menu_item_rect(1)`).
+    #[must_use]
+    pub fn play_rect(&self) -> Option<(f64, f64, f64, f64)> {
+        self.menu_item_rect(1)
+    }
+
+    /// The Refresh control's laid-out rect (oracle use).
+    ///
+    /// Compatibility accessor: the Button pair became the menu; this
+    /// is the Refresh row's rect (`menu_item_rect(0)`).
+    #[must_use]
+    pub fn refresh_rect(&self) -> Option<(f64, f64, f64, f64)> {
+        self.menu_item_rect(0)
+    }
+
     /// Keyboard navigation passthrough (the menu is focused at
     /// build, so Up/Down step its selection).
     pub fn key_nav(&mut self, key: widget_kit::NavKey) {
