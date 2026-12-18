@@ -121,6 +121,11 @@ A lower layer must never name a higher layer's types.
 - REQ-W4 (frame clock): end without begin is zero duration; statistics
   accumulate per frame.
   Oracle: `cargo test -p window-kit frame_clock`.
+- REQ-W5 (menu): Up/Down step the selection with wrapping; Enter and
+  click queue the selected item's action id (the Button plumbing); the
+  chrome pin is stable and the selection changes pixels; a11y emits a
+  MenuItem child per item with the selected state.
+  Oracle: `cargo test -p widget-kit --test menu`.
 - REQ-T1 (deterministic shaping): the fake engine's shape output is a pure
   function of the query; glyph ids are scalar values, advances are
   0.6 em.

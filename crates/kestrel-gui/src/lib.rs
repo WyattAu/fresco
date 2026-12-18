@@ -56,8 +56,7 @@ pub struct KestrelPanel {
     colors: WidgetColors,
     status_ref: WidgetRef,
     best_ref: WidgetRef,
-    refresh_ref: WidgetRef,
-    play_ref: WidgetRef,
+    menu_ref: WidgetRef,
     refreshes: u64,
     /// The displayed best score (read from fresco-game's persist dir).
     best: u64,
@@ -122,30 +121,25 @@ impl KestrelPanel {
             px_size: 14.0,
         });
         tree.add_child(content, best);
-        let refresh = tree.push(WidgetKind::Button {
-            label: "Refresh".to_string(),
-            action: 1,
+        let menu = tree.push(WidgetKind::Menu {
+            items: vec!["Refresh".to_string(), "Play fresco game".to_string()],
+            actions: vec![1, 2],
+            selected: 0,
         });
-        tree.add_child(content, refresh);
-        let play = tree.push(WidgetKind::Button {
-            label: "Play fresco game".to_string(),
-            action: 2,
-        });
-        tree.add_child(content, play);
+        tree.add_child(content, menu);
+        tree.focus_next();
         KestrelPanel {
             tree,
             colors: WidgetColors::default(),
             status_ref: status,
             best_ref: best,
-            refresh_ref: refresh,
-            play_ref: play,
+            menu_ref: menu,
             refreshes: 0,
             best: 0,
             click: Click::new(),
             play_pending: false,
         }
     }
-
     /// Lay out into the viewport (call on resize).
     pub fn resize(&mut self, width: usize, height: usize) {
         self.tree.compute(Size2D {
@@ -265,18 +259,32 @@ impl KestrelPanel {
         self.click.len()
     }
 
-    /// The Play button's laid-out rect (oracle + routing use).
+    /// The menu's laid-out rect (oracle + routing use).
     #[must_use]
-    pub fn play_rect(&self) -> Option<(f64, f64, f64, f64)> {
-        let w = self.tree.widget(self.play_ref)?;
+    pub fn menu_rect(&self) -> Option<(f64, f64, f64, f64)> {
+        let w = self.tree.widget(self.menu_ref)?;
         Some((w.rect.x, w.rect.y, w.rect.width, w.rect.height))
     }
 
-    /// The refresh button's laid-out rect (oracle use).
+    /// A menu item's laid-out row rect (the chrome's geometry:
+    /// full-width rows at MENU_ROW_H from the menu's top).
     #[must_use]
-    pub fn refresh_rect(&self) -> Option<(f64, f64, f64, f64)> {
-        let w = self.tree.widget(self.refresh_ref)?;
-        Some((w.rect.x, w.rect.y, w.rect.width, w.rect.height))
+    pub fn menu_item_rect(&self, index: usize) -> Option<(f64, f64, f64, f64)> {
+        let (mx, my, mw, _mh) = self.menu_rect()?;
+        let y = my + index as f64 * widget_kit::MENU_ROW_H;
+        Some((mx, y, mw, widget_kit::MENU_ROW_H))
+    }
+
+    /// Keyboard navigation passthrough (the menu is focused at
+    /// build, so Up/Down step its selection).
+    pub fn key_nav(&mut self, key: widget_kit::NavKey) {
+        self.tree.key_nav(key);
+    }
+
+    /// The menu's selected item label (oracle use).
+    #[must_use]
+    pub fn menu_selected_item(&self) -> Option<String> {
+        self.tree.selected_menu_item(self.menu_ref)
     }
 
     /// Paint the panel.
@@ -310,8 +318,8 @@ mod tests {
     fn refresh_button_updates_status() {
         let mut panel = KestrelPanel::new();
         panel.resize(360, 740);
-        // Press + release on the laid-out button center.
-        let Some((bx, by, bw, bh)) = panel.refresh_rect() else {
+        // Press + release on the selected (first) item's row center.
+        let Some((bx, by, bw, bh)) = panel.menu_item_rect(0) else {
             return;
         };
         panel.pointer_down(bx + bw * 0.5, by + bh * 0.5);
@@ -348,7 +356,7 @@ mod tests {
         let mut panel = KestrelPanel::new();
         panel.resize(360, 740);
         let before = panel.click_frames();
-        let Some((bx, by, bw, bh)) = panel.refresh_rect() else {
+        let Some((bx, by, bw, bh)) = panel.menu_item_rect(0) else {
             return;
         };
         panel.pointer_down(bx + bw * 0.5, by + bh * 0.5);
@@ -358,7 +366,15 @@ mod tests {
             before + panel.click_clip_len() as u64,
             "refresh writes one click"
         );
-        let Some((px, py, pw, ph)) = panel.play_rect() else {
+        // Down moves the selection to the Play item; the click
+        // activates the selected item.
+        panel.key_nav(widget_kit::NavKey::Down);
+        assert_eq!(
+            panel.menu_selected_item().as_deref(),
+            Some("Play fresco game"),
+            "Down selects the second item"
+        );
+        let Some((px, py, pw, ph)) = panel.menu_item_rect(1) else {
             return;
         };
         panel.pointer_down(px + pw * 0.5, py + ph * 0.5);

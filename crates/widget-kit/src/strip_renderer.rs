@@ -236,6 +236,50 @@ impl WidgetRenderer for StripListPainter<'_> {
         }
     }
 
+    fn menu_strip(
+        &mut self,
+        rect: Rect2D,
+        items: &[String],
+        selected: usize,
+        colors: &WidgetColors,
+        focused: bool,
+    ) {
+        self.fill(rect, colors.checkbox_box);
+        for (i, name) in items.iter().enumerate() {
+            let i_f = f64::from(u16::try_from(i).unwrap_or(u16::MAX));
+            let row = Rect2D {
+                x: rect.x,
+                y: rect.y + i_f * crate::MENU_ROW_H,
+                width: rect.width,
+                height: crate::MENU_ROW_H,
+            };
+            if i == selected {
+                self.fill(row, colors.button);
+                self.fill(
+                    Rect2D {
+                        x: row.x,
+                        y: row.y,
+                        width: 2.0,
+                        height: row.height,
+                    },
+                    colors.text,
+                );
+            }
+            let label_rect = Rect2D {
+                x: row.x + 8.0,
+                y: row.y,
+                width: (row.width - 12.0).max(0.0),
+                height: row.height,
+            };
+            self.label_text(label_rect, name, 14.0, colors.text);
+        }
+        if focused {
+            for edge in rect_edges(rect, 1.0) {
+                self.fill(edge, colors.focus_ring);
+            }
+        }
+    }
+
     fn select(
         &mut self,
         rect: Rect2D,

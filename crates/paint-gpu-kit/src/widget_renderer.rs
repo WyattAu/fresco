@@ -270,6 +270,49 @@ impl WidgetRenderer for GpuWidgetRenderer {
         }
     }
 
+    fn menu_strip(
+        &mut self,
+        rect: Rect2D,
+        items: &[String],
+        selected: usize,
+        colors: &WidgetColors,
+        _focused: bool,
+    ) {
+        self.counters.composite_approximated += 1;
+        let mut s = dummy_surface();
+        self.painter
+            .fill_rect(&mut s, to_rect(rect), &solid(colors.surface));
+        for (i, name) in items.iter().enumerate() {
+            let y = rect.y + i as f64 * widget_kit::MENU_ROW_H;
+            let row = Rect2D {
+                x: rect.x,
+                y,
+                width: rect.width,
+                height: widget_kit::MENU_ROW_H,
+            };
+            let color = if i == selected {
+                colors.button
+            } else {
+                colors.surface
+            };
+            self.painter.fill_rect(&mut s, to_rect(row), &solid(color));
+            // Item label: glyph paths through the recorded scene (the
+            // same pen geometry as label_text; text lands later via
+            // the scene text path).
+            self.label_text(
+                Rect2D {
+                    x: row.x + 8.0,
+                    y: row.y,
+                    width: (row.width - 12.0).max(0.0),
+                    height: row.height,
+                },
+                name,
+                14.0,
+                colors.text,
+            );
+        }
+    }
+
     fn select(
         &mut self,
         rect: Rect2D,

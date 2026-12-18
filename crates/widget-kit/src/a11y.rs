@@ -69,6 +69,14 @@ fn walk(
             None,
             w.focused,
         ),
+        WidgetKind::Menu {
+            items, selected, ..
+        } => (
+            A11yRole::Menu,
+            items.get(*selected).cloned().unwrap_or_default(),
+            None,
+            w.focused,
+        ),
         WidgetKind::Select {
             options, selected, ..
         } => (

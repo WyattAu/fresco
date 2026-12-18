@@ -59,6 +59,20 @@ pub trait WidgetRenderer {
         let _ = (rect, tabs, active, colors, focused);
     }
 
+    /// Menu: one row per item, the selected row highlighted with a
+    /// left marker bar (state survives CVD simulation and greyscale).
+    /// Required: a renderer without real clip/menu support must fail
+    /// to compile, not silently paint nothing (the ADR-0009-class
+    /// lesson applied to chrome).
+    fn menu_strip(
+        &mut self,
+        rect: Rect2D,
+        items: &[String],
+        selected: usize,
+        colors: &WidgetColors,
+        focused: bool,
+    );
+
     /// Status bar: a bottom strip of evenly spread text segments
     /// (the D-04 chrome). Deterministic: segments in, pinned pixels
     /// out.
@@ -545,6 +559,53 @@ impl WidgetRenderer for DrawListPainter<'_> {
         }
     }
 
+    fn menu_strip(
+        &mut self,
+        rect: Rect2D,
+        items: &[String],
+        selected: usize,
+        colors: &WidgetColors,
+        focused: bool,
+    ) {
+        // Panel fill, then one row per item at MENU_ROW_H; the
+        // selected row gets the button fill plus a 2px left marker
+        // bar in the text color so the selection survives CVD
+        // simulation and greyscale (the tab underline philosophy,
+        // vertical).
+        self.fill(rect, colors.checkbox_box);
+        for (i, name) in items.iter().enumerate() {
+            let i_f = f64::from(u16::try_from(i).unwrap_or(u16::MAX));
+            let row = Rect2D {
+                x: rect.x,
+                y: rect.y + i_f * crate::MENU_ROW_H,
+                width: rect.width,
+                height: crate::MENU_ROW_H,
+            };
+            if i == selected {
+                self.fill(row, colors.button);
+                self.fill(
+                    Rect2D {
+                        x: row.x,
+                        y: row.y,
+                        width: 2.0,
+                        height: row.height,
+                    },
+                    colors.text,
+                );
+            }
+            let label_rect = Rect2D {
+                x: row.x + 8.0,
+                y: row.y,
+                width: (row.width - 12.0).max(0.0),
+                height: row.height,
+            };
+            self.label_text(label_rect, name, 14.0, colors.text);
+        }
+        if focused {
+            self.border(rect, 1.0, colors.focus_ring);
+        }
+    }
+
     fn select(
         &mut self,
         rect: Rect2D,
@@ -981,6 +1042,11 @@ fn paint_node(
         }
         WidgetKind::TabList { tabs, active } => {
             renderer.tab_strip(rect, tabs, *active, colors, w.focused);
+        }
+        WidgetKind::Menu {
+            items, selected, ..
+        } => {
+            renderer.menu_strip(rect, items, *selected, colors, w.focused);
         }
         WidgetKind::TreeList { items, selected } => {
             renderer.tree_list(rect, items, *selected, colors, w.focused);

@@ -28,6 +28,16 @@ impl WidgetRenderer for CountingRenderer {
     fn button_frame(&mut self, _r: Rect2D, _c: &WidgetColors, _f: bool, _p: bool) {}
     fn checkbox(&mut self, _r: Rect2D, _c: &WidgetColors, _checked: bool, _f: bool) {}
     fn text_field(&mut self, _r: Rect2D, _c: &WidgetColors, _focused: bool) {}
+    fn menu_strip(
+        &mut self,
+        _rect: Rect2D,
+        _items: &[String],
+        _selected: usize,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+        self.boxes += 1;
+    }
 }
 
 /// A model that records which rows were accessed.
@@ -361,4 +371,13 @@ impl WidgetRenderer for DrawListPainterRef<'_> {
     fn button_frame(&mut self, _r: Rect2D, _c: &WidgetColors, _f: bool, _p: bool) {}
     fn checkbox(&mut self, _r: Rect2D, _c: &WidgetColors, _checked: bool, _f: bool) {}
     fn text_field(&mut self, _r: Rect2D, _c: &WidgetColors, _focused: bool) {}
+    fn menu_strip(
+        &mut self,
+        _rect: Rect2D,
+        _items: &[String],
+        _selected: usize,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+    }
 }

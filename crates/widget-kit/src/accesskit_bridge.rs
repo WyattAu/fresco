@@ -60,6 +60,7 @@ fn walk(tree: &WidgetTree, current: Option<crate::WidgetRef>, built: &mut Vec<(N
         WidgetKind::Row { .. } | WidgetKind::Column { .. } | WidgetKind::Spacer => Role::Group,
         WidgetKind::ScrollPane { .. } => Role::List,
         WidgetKind::TabList { .. } => Role::TabList,
+        WidgetKind::Menu { .. } => Role::Menu,
         WidgetKind::TreeList { .. } => Role::Tree,
         WidgetKind::Select { .. } => Role::ComboBox,
         WidgetKind::StatusBar { .. } => Role::Status,
@@ -98,6 +99,21 @@ fn walk(tree: &WidgetTree, current: Option<crate::WidgetRef>, built: &mut Vec<(N
                 let id = synthetic_id(r, index);
                 extra_ids.push(id);
                 built.push((id, tab_node));
+            }
+        }
+        WidgetKind::Menu {
+            items, selected, ..
+        } => {
+            // Each item becomes an a11y MenuItem child; the selected
+            // item carries the selected state (the ATSPI round-trip
+            // contract follows the TabList pattern).
+            for (index, item) in items.iter().enumerate() {
+                let mut item_node = Node::new(Role::MenuItem);
+                item_node.set_label(item.clone());
+                item_node.set_selected(index == *selected);
+                let id = synthetic_id(r, index);
+                extra_ids.push(id);
+                built.push((id, item_node));
             }
         }
         WidgetKind::TreeList { items, selected } => {

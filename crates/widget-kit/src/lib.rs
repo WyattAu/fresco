@@ -127,6 +127,20 @@ pub enum WidgetKind {
         /// Active tab index.
         active: usize,
     },
+    /// Vertical menu: one row per item, the selected row highlighted.
+    /// Up/Down (focused) step the selection with wrapping; Enter or
+    /// click queues the selected item's action id (the Button action
+    /// plumbing). The S5 menu chrome (kestrel's menu surface is the
+    /// requirements doc).
+    Menu {
+        /// Item labels in order.
+        items: Vec<String>,
+        /// Action id per item (same queue as `Button`); length matches
+        /// `items`.
+        actions: Vec<u32>,
+        /// Keyboard-selected item index.
+        selected: usize,
+    },
     /// Status bar: a bottom strip of text segments (the D-04 chrome).
     /// Static: not focusable, no interaction.
     StatusBar {
@@ -175,6 +189,10 @@ pub struct TreeItem {
 /// Row height of a [`WidgetKind::TreeList`] and of a [`WidgetKind::Select`]
 /// option row.
 pub const TREE_ROW_H: f64 = 24.0;
+
+/// Menu row height (the S5 menu chrome; rows sit at the tree row
+/// pitch).
+pub const MENU_ROW_H: f64 = TREE_ROW_H;
 
 /// Closed header height of a [`WidgetKind::Select`].
 pub const SELECT_HEADER_H: f64 = 26.0;
@@ -250,6 +268,7 @@ impl Widget {
                 // them at all.
                 | WidgetKind::TextField { .. }
                 | WidgetKind::TabList { .. }
+                | WidgetKind::Menu { .. }
         )
     }
 
@@ -410,6 +429,16 @@ impl WidgetTree {
                     ..NodeStyle::default()
                 };
             }
+            WidgetKind::Menu { items, .. } => {
+                return NodeStyle {
+                    direction: Axis::Column,
+                    height: w.fixed_height.or(Some(
+                        f64::from(u16::try_from(items.len()).unwrap_or(u16::MAX)) * MENU_ROW_H,
+                    )),
+                    grow: w.grow,
+                    ..NodeStyle::default()
+                };
+            }
             WidgetKind::StatusBar { .. } => {
                 return NodeStyle {
                     height: w.fixed_height.or(Some(22.0)),
@@ -487,6 +516,9 @@ impl WidgetTree {
             Some(WidgetKind::TabList { tabs, active }) => {
                 Some(tabs.get(*active).cloned().unwrap_or_default())
             }
+            Some(WidgetKind::Menu {
+                items, selected, ..
+            }) => Some(items.get(*selected).cloned().unwrap_or_default()),
             Some(WidgetKind::TreeList { items, selected }) => Some(
                 items
                     .get(*selected)
@@ -732,6 +764,8 @@ impl WidgetTree {
                         self.tree_step(f, -1);
                     } else if self.kind_is_select(f) {
                         self.select_step(f, -1);
+                    } else if self.kind_is_menu(f) {
+                        self.menu_step(f, -1);
                     }
                 }
             }
@@ -741,6 +775,8 @@ impl WidgetTree {
                         self.tree_step(f, 1);
                     } else if self.kind_is_select(f) {
                         self.select_step(f, 1);
+                    } else if self.kind_is_menu(f) {
+                        self.menu_step(f, 1);
                     }
                 }
             }
@@ -775,6 +811,13 @@ impl WidgetTree {
         matches!(
             self.widgets.get(r.0).map(|w| &w.kind),
             Some(WidgetKind::TabList { .. })
+        )
+    }
+
+    fn kind_is_menu(&self, r: WidgetRef) -> bool {
+        matches!(
+            self.widgets.get(r.0).map(|w| &w.kind),
+            Some(WidgetKind::Menu { .. })
         )
     }
 
@@ -1061,6 +1104,52 @@ impl WidgetTree {
         *active = ((*active as i32) + delta).rem_euclid(n) as usize;
     }
 
+    /// Step the keyboard selection of a Menu by `delta` (wrapping).
+    pub fn menu_step(&mut self, r: WidgetRef, delta: i32) {
+        let Some(Widget {
+            kind: WidgetKind::Menu {
+                items, selected, ..
+            },
+            ..
+        }) = self.widgets.get_mut(r.0)
+        else {
+            return;
+        };
+        if items.is_empty() {
+            return;
+        }
+        let n = items.len() as i32;
+        *selected = ((*selected as i32) + delta).rem_euclid(n) as usize;
+    }
+
+    /// Selected item label of a Menu.
+    #[must_use]
+    pub fn selected_menu_item(&self, r: WidgetRef) -> Option<String> {
+        match self.widgets.get(r.0).map(|w| &w.kind) {
+            Some(WidgetKind::Menu {
+                items, selected, ..
+            }) => items.get(*selected).cloned(),
+            _ => None,
+        }
+    }
+
+    /// Activate a Menu's selected item: queues its action id (the
+    /// Button plumbing).
+    pub fn menu_activate(&mut self, r: WidgetRef) {
+        let Some(Widget {
+            kind: WidgetKind::Menu {
+                actions, selected, ..
+            },
+            ..
+        }) = self.widgets.get_mut(r.0)
+        else {
+            return;
+        };
+        if let Some(action) = actions.get(*selected) {
+            self.actions.push(*action);
+        }
+    }
+
     /// Active tab name of a TabList.
     #[must_use]
     pub fn active_tab(&self, r: WidgetRef) -> Option<String> {
@@ -1239,6 +1328,13 @@ impl WidgetTree {
             }
             WidgetKind::Select { open, .. } => {
                 *open = !*open;
+            }
+            WidgetKind::Menu {
+                actions, selected, ..
+            } => {
+                if let Some(action) = actions.get(*selected) {
+                    self.actions.push(*action);
+                }
             }
             _ => {}
         }
