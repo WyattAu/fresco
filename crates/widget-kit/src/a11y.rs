@@ -119,3 +119,40 @@ fn walk(
         walk(tree, Some(child), Some(node_id), out);
     }
 }
+
+/// A canonical, human-readable serialization of the a11y tree (the
+/// S6 oracle): one line per node, depth-indented, in insertion
+/// (walk) order - `Role "name" [focused] [checked|unchecked]`.
+/// The corpus pins this text verbatim: an a11y regression diffs
+/// like text, not like a hash.
+#[must_use]
+pub fn a11y_snapshot(tree: &WidgetTree) -> String {
+    let built = emit_a11y_tree(tree);
+    let mut out = String::new();
+    for node in built.nodes() {
+        let mut depth = 0_usize;
+        let mut parent = node.parent;
+        while let Some(p) = parent {
+            depth += 1;
+            parent = built.get(p).and_then(|n| n.parent);
+        }
+        let indent = "  ".repeat(depth);
+        let mut line = format!("{}{:?} \"{}\"", indent, node.role, node.name);
+        if node.states.focused {
+            line.push_str(" [focused]");
+        }
+        if let Some(checked) = node.states.checked {
+            line.push_str(if checked == TriState::Checked {
+                " [checked]"
+            } else {
+                " [unchecked]"
+            });
+        }
+        if node.states.selected {
+            line.push_str(" [selected]");
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
