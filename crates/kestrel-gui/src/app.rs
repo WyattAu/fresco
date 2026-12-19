@@ -290,6 +290,13 @@ impl ApplicationHandler for KestrelApp {
             // Desktop mouse: press/release through the tracked cursor
             // (winit MouseInput carries no position).
             WindowEvent::MouseInput { state, button, .. } => {
+                if button == winit::event::MouseButton::Right
+                    && state == winit::event::ElementState::Pressed
+                    && let Some(at) = self.last_cursor
+                    && matches!(self.state, AppState::Menu)
+                {
+                    self.panel.show_context_menu(at.x, at.y);
+                }
                 if button == winit::event::MouseButton::Left
                     && let Some(at) = self.last_cursor
                 {

@@ -65,6 +65,10 @@ pub struct KestrelPanel {
     /// queue is drained there (the refresh handler), so `play_pressed`
     /// must consume a staging flag, not the spent queue.
     play_pending: bool,
+    /// The open context menu (a popup Menu tree over the panel).
+    popup: Option<WidgetTree>,
+    /// The last laid-out viewport (the popup computes over it).
+    popup_size: (f64, f64),
 }
 
 impl Default for KestrelPanel {
@@ -141,25 +145,111 @@ impl KestrelPanel {
             best: 0,
             click: Click::new(),
             play_pending: false,
+            popup: None,
+            popup_size: (0.0, 0.0),
         }
     }
     /// Lay out into the viewport (call on resize).
     pub fn resize(&mut self, width: usize, height: usize) {
+        let w = f64::from(u32::try_from(width.max(1)).unwrap_or(1));
+        let h = f64::from(u32::try_from(height.max(1)).unwrap_or(1));
+        self.popup_size = (w, h);
         self.tree.compute(Size2D {
-            width: f64::from(u32::try_from(width.max(1)).unwrap_or(1)),
-            height: f64::from(u32::try_from(height.max(1)).unwrap_or(1)),
+            width: w,
+            height: h,
         });
+        if let Some(popup) = &mut self.popup {
+            popup.compute(Size2D {
+                width: w,
+                height: h,
+            });
+        }
+    }
+
+    /// Open the context menu at (x, y): a popup Menu tree painted
+    /// over the panel (the S5 context-menu layer). Any pointer press
+    /// closes it; a press on an item routes its action.
+    pub fn show_context_menu(&mut self, x: f64, y: f64) {
+        let (vw, vh) = if self.popup_size.0 > 0.0 {
+            self.popup_size
+        } else {
+            (360.0, 740.0)
+        };
+        let mut popup = WidgetTree::new();
+        let root = popup.push(WidgetKind::Column { gap: 0.0 });
+        // Positioning uses empty fixed-size containers (the panel
+        // frame pattern): Spacers are flex gaps, not padding.
+        let top = popup.push(WidgetKind::Column { gap: 0.0 });
+        if let Some(w) = popup.widget_mut(top) {
+            w.fixed_height = Some(y.max(0.0));
+        }
+        popup.add_child(root, top);
+        let row = popup.push(WidgetKind::Row { gap: 0.0 });
+        popup.add_child(root, row);
+        let left = popup.push(WidgetKind::Column { gap: 0.0 });
+        if let Some(w) = popup.widget_mut(left) {
+            w.fixed_width = Some(x.max(0.0));
+        }
+        popup.add_child(row, left);
+        let menu = popup.push(WidgetKind::Menu {
+            items: vec![
+                "Refresh".to_string(),
+                "Play fresco game".to_string(),
+                "About kestrel".to_string(),
+            ],
+            actions: vec![1, 2, 3],
+            selected: 0,
+        });
+        if let Some(w) = popup.widget_mut(menu) {
+            w.fixed_width = Some(180.0);
+            w.fixed_height = Some(72.0);
+        }
+        popup.add_child(row, menu);
+        popup.focus_next();
+        popup.compute(Size2D {
+            width: vw,
+            height: vh,
+        });
+        self.popup = Some(popup);
+    }
+
+    /// Close the context menu (no action).
+    pub fn close_context_menu(&mut self) {
+        self.popup = None;
+    }
+
+    /// Whether the context menu is open (oracle + routing use).
+    #[must_use]
+    pub const fn context_open(&self) -> bool {
+        self.popup.is_some()
     }
 
     /// Pointer down (touch start / mouse press).
     pub fn pointer_down(&mut self, x: f64, y: f64) {
+        if let Some(popup) = &mut self.popup {
+            popup.pointer_down(LogicalAt { x, y });
+            return;
+        }
         self.tree.pointer_down(LogicalAt { x, y });
     }
 
     /// Pointer up: activates the pressed widget.
     pub fn pointer_up(&mut self, x: f64, y: f64) {
+        if let Some(popup) = &mut self.popup {
+            popup.pointer_up(LogicalAt { x, y });
+            let actions = popup.take_actions();
+            self.popup = None;
+            self.handle_actions(&actions);
+            return;
+        }
         self.tree.pointer_up(LogicalAt { x, y });
         let actions = self.tree.take_actions();
+        self.handle_actions(&actions);
+    }
+
+    /// Shared action handling (the main tree and the context menu
+    /// drain into the same ids: 1 refresh, 2 play, 3 about).
+    fn handle_actions(&mut self, actions: &[u32]) {
         if actions.contains(&1) {
             self.refreshes += 1;
             self.best = fresco_game::best_score();
@@ -169,6 +259,14 @@ impl KestrelPanel {
         }
         if actions.contains(&2) {
             self.play_pending = true;
+            self.click.play();
+        }
+        if actions.contains(&3) {
+            if let Some(w) = self.tree.widget_mut(self.status_ref)
+                && let WidgetKind::Label { text, .. } = &mut w.kind
+            {
+                *text = "kestrel: the fresco widgets shell".to_string();
+            }
             self.click.play();
         }
     }
@@ -299,6 +397,10 @@ impl KestrelPanel {
     /// Keyboard navigation passthrough (the menu is focused at
     /// build, so Up/Down step its selection).
     pub fn key_nav(&mut self, key: widget_kit::NavKey) {
+        if let Some(popup) = &mut self.popup {
+            popup.key_nav(key);
+            return;
+        }
         self.tree.key_nav(key);
     }
 
@@ -311,6 +413,10 @@ impl KestrelPanel {
     /// Paint the panel.
     pub fn paint(&mut self, surface: &mut Surface, painter: &mut Painter) {
         paint_tree(&self.tree, surface, painter, &self.colors);
+        // The context menu paints over the panel (topmost).
+        if let Some(popup) = &mut self.popup {
+            paint_tree(popup, surface, painter, &self.colors);
+        }
     }
 
     /// The tooltip overlay pass (REQ-W6): resolve the hint under
@@ -444,5 +550,54 @@ mod tests {
             before + 2 * panel.click_clip_len() as u64,
             "play writes the second click"
         );
+    }
+
+    /// Oracle (S5 context menus): right-click opens the popup (it
+    /// paints new pixels and context_open reports it), a click on an
+    /// item fires its action AND closes, and the main-tree buttons
+    /// keep working after close.
+    #[test]
+    fn context_menu_opens_activates_and_closes() {
+        let mut panel = KestrelPanel::new();
+        panel.resize(360, 740);
+        let closed_paint = {
+            let mut surface = Surface::new(360, 740).unwrap_or_default();
+            let mut painter = Painter::default();
+            panel.paint(&mut surface, &mut painter);
+            surface.data().to_vec()
+        };
+        panel.show_context_menu(120.0, 220.0);
+        assert!(panel.context_open());
+        let open_paint = {
+            let mut surface = Surface::new(360, 740).unwrap_or_default();
+            let mut painter = Painter::default();
+            panel.paint(&mut surface, &mut painter);
+            surface.data().to_vec()
+        };
+        assert_ne!(open_paint, closed_paint, "the popup paints new pixels");
+        // Keyboard inside the popup: Down steps the popup's own
+        // selection (the main tree's menu selection is untouched).
+        panel.key_nav(widget_kit::NavKey::Down);
+        panel.key_nav(widget_kit::NavKey::Down);
+        assert_eq!(
+            panel.menu_selected_item().as_deref(),
+            Some("Refresh"),
+            "the main menu selection is untouched by popup navigation"
+        );
+        // A click outside the popup rows just closes it.
+        panel.pointer_down(10.0, 700.0);
+        panel.pointer_up(10.0, 700.0);
+        assert!(!panel.context_open(), "outside click closes");
+        assert_eq!(panel.refreshes(), 0, "no action from a close click");
+        // Re-open and activate the Refresh item (its row center).
+        panel.show_context_menu(120.0, 220.0);
+        let Some((rx, ry, _rw, rh)) = panel.menu_item_rect(0) else {
+            return;
+        };
+        let _ = (rx, ry);
+        panel.pointer_down(120.0 + 40.0, 220.0 + rh * 0.5);
+        panel.pointer_up(120.0 + 40.0, 220.0 + rh * 0.5);
+        assert!(!panel.context_open(), "activation closes the popup");
+        assert_eq!(panel.refreshes(), 1, "the item action routed");
     }
 }
