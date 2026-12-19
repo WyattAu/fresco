@@ -51,12 +51,19 @@ impl Click {
 }
 
 /// The kestrel panel: title, status lines, refresh button.
+/// The session-feed row count: large enough that virtualization
+/// matters (only a few rows are visible at once).
+pub const FEED_ROWS: usize = 240;
+
+/// The kestrel menu surface: labels, the action menu, and the
+/// virtualized session feed over the fresco widget tree.
 pub struct KestrelPanel {
     tree: WidgetTree,
     colors: WidgetColors,
     status_ref: WidgetRef,
     best_ref: WidgetRef,
     menu_ref: WidgetRef,
+    feed_ref: WidgetRef,
     refreshes: u64,
     /// The displayed best score (read from fresco-game's persist dir).
     best: u64,
@@ -134,6 +141,24 @@ impl KestrelPanel {
         tree.set_tooltip(menu, "Up/Down moves; Enter or click activates");
         tree.set_tooltip(status, "live refresh count");
         tree.set_tooltip(best, "best score, persisted across runs");
+        // The session feed: a virtualized ScrollPane (the S5
+        // virtualization-lite consumer - the paint cost is bounded by
+        // the visible band, not the FEED_ROWS count).
+        let feed = tree.push(WidgetKind::ScrollPane { scroll_y: 0.0 });
+        if let Some(w) = tree.widget_mut(feed) {
+            w.fixed_height = Some(96.0);
+        }
+        tree.set_tooltip(feed, "session feed; wheel scrolls");
+        let feed_rows = tree.push(WidgetKind::Column { gap: 0.0 });
+        tree.add_child(feed, feed_rows);
+        for i in 0..FEED_ROWS {
+            let row = tree.push(WidgetKind::Label {
+                text: format!("session {i:04}  open"),
+                px_size: 12.0,
+            });
+            tree.add_child(feed_rows, row);
+        }
+        tree.add_child(content, feed);
         tree.focus_next();
         KestrelPanel {
             tree,
@@ -141,6 +166,7 @@ impl KestrelPanel {
             status_ref: status,
             best_ref: best,
             menu_ref: menu,
+            feed_ref: feed,
             refreshes: 0,
             best: 0,
             click: Click::new(),
@@ -255,6 +281,7 @@ impl KestrelPanel {
             self.best = fresco_game::best_score();
             self.refresh_status();
             self.set_best(self.best);
+            self.refresh_feed();
             self.click.play();
         }
         if actions.contains(&2) {
@@ -269,6 +296,67 @@ impl KestrelPanel {
             }
             self.click.play();
         }
+    }
+
+    /// Regenerate the feed rows from the refresh count (each refresh
+    /// re-stamps the sessions; the first row's text is the oracle).
+    fn refresh_feed(&mut self) {
+        let stamp = self.refreshes;
+        let mut row_refs: Vec<WidgetRef> = Vec::new();
+        if let Some(w) = self.tree.widget(self.feed_ref)
+            && let WidgetKind::ScrollPane { .. } = w.kind
+        {
+            let _ = w;
+        }
+        // The feed rows are the content column's children; walk the
+        // tree by index (the feed's subtree is contiguous from its
+        // push order).
+        for i in 0..FEED_ROWS {
+            if let Some(w) = self.tree.widget(self.feed_row_ref(i)) {
+                let _ = w;
+                row_refs.push(self.feed_row_ref(i));
+            }
+        }
+        for (i, r) in row_refs.into_iter().enumerate() {
+            if let Some(w) = self.tree.widget_mut(r)
+                && let WidgetKind::Label { text, .. } = &mut w.kind
+            {
+                *text = format!("session {i:04}  tick {stamp}");
+            }
+        }
+    }
+
+    /// A feed row's widget ref (the rows sit at a fixed offset after
+    /// the feed's content column in push order).
+    fn feed_row_ref(&self, index: usize) -> WidgetRef {
+        // feed, feed_rows, then rows: base = the feed's child + 1.
+        let feed_child = self
+            .tree
+            .children_of(self.feed_ref)
+            .first()
+            .copied()
+            .unwrap_or(WidgetRef(0));
+        WidgetRef(feed_child.0 + 1 + index)
+    }
+
+    /// The feed's first row text (oracle use).
+    #[must_use]
+    pub fn feed_first_row_text(&self) -> String {
+        match self.tree.widget(self.feed_row_ref(0)).map(|w| &w.kind) {
+            Some(WidgetKind::Label { text, .. }) => text.clone(),
+            _ => String::new(),
+        }
+    }
+
+    /// Scroll the feed directly (deterministic state setup).
+    pub fn feed_scroll_to(&mut self, offset: f64) {
+        self.tree.set_scroll(self.feed_ref, offset);
+    }
+
+    /// The feed's scroll offset (oracle use).
+    #[must_use]
+    pub fn feed_scroll_offset(&self) -> f64 {
+        self.tree.scroll_offset(self.feed_ref)
     }
 
     /// Refresh the status label from live state.
@@ -599,5 +687,40 @@ mod tests {
         panel.pointer_up(120.0 + 40.0, 220.0 + rh * 0.5);
         assert!(!panel.context_open(), "activation closes the popup");
         assert_eq!(panel.refreshes(), 1, "the item action routed");
+    }
+
+    /// Oracle (S5 virtualized feeds): the feed scrolls (the offset
+    /// moves and the pixels change), paints deterministically, and a
+    /// refresh re-stamps the rows.
+    #[test]
+    fn feed_scrolls_deterministically_and_refresh_restamps() {
+        let mut panel = KestrelPanel::new();
+        panel.resize(360, 740);
+        assert!(
+            panel.feed_first_row_text().contains("open"),
+            "fresh rows say open: {:?}",
+            panel.feed_first_row_text()
+        );
+        fn paint(panel: &mut KestrelPanel) -> Vec<u8> {
+            let mut surface = Surface::new(360, 740).unwrap_or_default();
+            let mut painter = Painter::default();
+            panel.paint(&mut surface, &mut painter);
+            surface.data().to_vec()
+        }
+        let at_top = paint(&mut panel);
+        panel.feed_scroll_to(240.0);
+        assert!((panel.feed_scroll_offset() - 240.0).abs() < 1e-9);
+        let scrolled = paint(&mut panel);
+        assert_ne!(scrolled, at_top, "the scroll reaches the pixels");
+        // Deterministic: the same state paints identical bytes.
+        let scrolled_again = paint(&mut panel);
+        assert_eq!(scrolled, scrolled_again);
+        // A refresh (the action id) re-stamps the first row.
+        panel.handle_actions(&[1]);
+        assert!(
+            panel.feed_first_row_text().contains("tick 1"),
+            "refresh re-stamps: {:?}",
+            panel.feed_first_row_text()
+        );
     }
 }

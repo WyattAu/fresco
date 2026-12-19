@@ -949,11 +949,11 @@ pub fn paint_tree_with(
     match root_scroll {
         Some(scroll_y) => {
             renderer.push_clip(tree.widget(root).map(|w| w.rect).unwrap_or_default());
-            let pane_h = tree
+            let (pane_y, pane_h) = tree
                 .widget(root)
-                .map(|w| w.rect.height.max(0.0))
-                .unwrap_or(0.0);
-            let window = (scroll_y, scroll_y + pane_h);
+                .map(|w| (w.rect.y, w.rect.height.max(0.0)))
+                .unwrap_or((0.0, 0.0));
+            let window = (pane_y + scroll_y, pane_y + scroll_y + pane_h);
             paint_children(
                 tree,
                 Some(root),
@@ -1077,9 +1077,16 @@ fn paint_node(
         WidgetKind::ScrollPane { scroll_y } => {
             renderer.push_clip(rect);
             // Virtualization-lite: the window is the pane's visible
-            // content band; nested panes intersect it with any
-            // enclosing window.
-            let own = (*scroll_y, *scroll_y + w.rect.height.max(0.0));
+            // content band in the SAME absolute space as the child
+            // rects (pane origin + scroll); nested panes intersect it
+            // with any enclosing window. The pane's rect.y must be
+            // included - child rects are absolute, and a pane at
+            // y=204 needs the band [204+scroll, 204+scroll+height],
+            // not [scroll, scroll+height] (the kestrel feed lesson).
+            let own = (
+                rect.y + *scroll_y,
+                rect.y + *scroll_y + rect.height.max(0.0),
+            );
             let effective = window
                 .map(|(y0, y1)| (y0.max(own.0), y1.min(own.1)))
                 .unwrap_or(own);
