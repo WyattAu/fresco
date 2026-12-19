@@ -42,6 +42,9 @@ impl WidgetRenderer for CountingRenderer {
     ) {
         self.boxes += 1;
     }
+    fn tooltip_box(&mut self, _rect: Rect2D, _text: &str, _colors: &WidgetColors) {
+        self.texts += 1;
+    }
     fn push_clip(&mut self, _rect: Rect2D) {
         self.clip_pushes += 1;
     }
@@ -420,5 +423,13 @@ impl WidgetRenderer for DrawListPainterRef<'_> {
             colors: WidgetColors::default(),
         }
         .pop_clip();
+    }
+    fn tooltip_box(&mut self, rect: Rect2D, text: &str, colors: &WidgetColors) {
+        widget_kit::DrawListPainter {
+            surface: self.0,
+            painter: self.1,
+            colors: WidgetColors::default(),
+        }
+        .tooltip_box(rect, text, colors);
     }
 }

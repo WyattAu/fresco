@@ -280,6 +280,20 @@ impl WidgetRenderer for StripListPainter<'_> {
         }
     }
 
+    fn tooltip_box(&mut self, rect: Rect2D, text: &str, colors: &WidgetColors) {
+        self.fill(rect, colors.checkbox_box);
+        for edge in rect_edges(rect, 1.0) {
+            self.fill(edge, colors.focus_ring);
+        }
+        let label = Rect2D {
+            x: rect.x + 6.0,
+            y: rect.y,
+            width: (rect.width - 10.0).max(0.0),
+            height: rect.height,
+        };
+        self.label_text(label, text, 13.0, colors.text);
+    }
+
     fn select(
         &mut self,
         rect: Rect2D,

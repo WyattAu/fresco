@@ -126,6 +126,11 @@ A lower layer must never name a higher layer's types.
   chrome pin is stable and the selection changes pixels; a11y emits a
   MenuItem child per item with the selected state.
   Oracle: `cargo test -p widget-kit --test menu`.
+- REQ-W6 (tooltips): the hover hint resolves the hit widget's own
+  hint first, then the nearest ancestor's; off-hint points resolve
+  None; the hint box paints deterministically near the cursor and
+  the hint text changes pixels.
+  Oracle: `cargo test -p widget-kit --test tooltips`.
 - REQ-T1 (deterministic shaping): the fake engine's shape output is a pure
   function of the query; glyph ids are scalar values, advances are
   0.6 em.

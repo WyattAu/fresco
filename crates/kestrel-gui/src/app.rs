@@ -93,7 +93,13 @@ impl KestrelApp {
         }
         let mut painter = self.panel_painter.take().unwrap_or_default();
         match self.state {
-            AppState::Menu => self.panel.paint(&mut panel_surface, &mut painter),
+            AppState::Menu => {
+                self.panel.paint(&mut panel_surface, &mut painter);
+                if let Some(cursor) = self.last_cursor {
+                    self.panel
+                        .paint_tooltip(&mut panel_surface, &mut painter, cursor);
+                }
+            }
             AppState::Game => self.game.paint(&mut panel_surface, &mut painter),
         }
         self.panel_painter = Some(painter);

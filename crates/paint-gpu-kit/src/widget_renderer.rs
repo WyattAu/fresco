@@ -313,6 +313,14 @@ impl WidgetRenderer for GpuWidgetRenderer {
         }
     }
 
+    fn tooltip_box(&mut self, rect: Rect2D, text: &str, colors: &WidgetColors) {
+        self.counters.composite_approximated += 1;
+        let mut s = dummy_surface();
+        self.painter
+            .fill_rect(&mut s, to_rect(rect), &solid(colors.checkbox_box));
+        self.label_text(rect, text, 13.0, colors.text);
+    }
+
     fn select(
         &mut self,
         rect: Rect2D,

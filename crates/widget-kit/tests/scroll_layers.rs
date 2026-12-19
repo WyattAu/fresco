@@ -226,6 +226,9 @@ impl widget_kit::render::WidgetRenderer for CountingRenderer {
         _colors: &WidgetColors,
     ) {
     }
+    fn tooltip_box(&mut self, _rect: widget_kit::Rect2D, _text: &str, _colors: &WidgetColors) {
+        self.texts += 1;
+    }
     fn push_clip(&mut self, _rect: widget_kit::Rect2D) {}
     fn pop_clip(&mut self) {}
 }

@@ -57,6 +57,7 @@ Traceability for the fresco engine. REQ identifiers match `SPEC.md` section
 - REQ-W3 present size validation and capture.
 - REQ-W4 frame clock statistics defined at the edges.
 - REQ-W5 menu: wrapping selection, action-queue activation, pinned chrome.
+- REQ-W6 tooltips: hit-then-ancestor resolution; the box paints topmost.
 - Platform backends (winit) compile under --all-features; runtime window
   behavior is exercised by the consumer app, not CI.
 

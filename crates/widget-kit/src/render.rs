@@ -51,6 +51,10 @@ pub trait WidgetRenderer {
     /// Pop the last clip.
     fn pop_clip(&mut self);
 
+    /// Hover hint box (REQ-W6): dark chip with the hint text, drawn
+    /// after the tree paint (topmost). Required like the clip pair.
+    fn tooltip_box(&mut self, rect: Rect2D, text: &str, colors: &WidgetColors);
+
     /// Tab strip chrome: strip fill, per-tab boxes, active tab marker.
     fn tab_strip(
         &mut self,
@@ -561,6 +565,20 @@ impl WidgetRenderer for DrawListPainter<'_> {
         if focused {
             self.border(rect, 1.0, colors.focus_ring);
         }
+    }
+
+    fn tooltip_box(&mut self, rect: Rect2D, text: &str, colors: &WidgetColors) {
+        // Hint chip: dark fill, text color, 1px border - readable on
+        // any surface and surviving CVD/greyscale (fill + outline).
+        self.fill(rect, colors.checkbox_box);
+        self.border(rect, 1.0, colors.focus_ring);
+        let label = Rect2D {
+            x: rect.x + 6.0,
+            y: rect.y,
+            width: (rect.width - 10.0).max(0.0),
+            height: rect.height,
+        };
+        self.label_text(label, text, 13.0, colors.text);
     }
 
     fn menu_strip(

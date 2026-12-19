@@ -127,6 +127,9 @@ impl KestrelPanel {
             selected: 0,
         });
         tree.add_child(content, menu);
+        tree.set_tooltip(menu, "Up/Down moves; Enter or click activates");
+        tree.set_tooltip(status, "live refresh count");
+        tree.set_tooltip(best, "best score, persisted across runs");
         tree.focus_next();
         KestrelPanel {
             tree,
@@ -308,6 +311,44 @@ impl KestrelPanel {
     /// Paint the panel.
     pub fn paint(&mut self, surface: &mut Surface, painter: &mut Painter) {
         paint_tree(&self.tree, surface, painter, &self.colors);
+    }
+
+    /// The tooltip overlay pass (REQ-W6): resolve the hint under
+    /// `cursor` and draw the box near it, topmost. Called after
+    /// `paint` by the shell when the tracked cursor is over the
+    /// panel.
+    pub fn paint_tooltip(
+        &mut self,
+        surface: &mut Surface,
+        painter: &mut Painter,
+        cursor: widget_kit::LogicalAt,
+    ) {
+        let Some(text) = self.tree.tooltip_at(cursor) else {
+            return;
+        };
+        // The box sits below-right of the cursor, clamped into the
+        // surface so near-edge hints stay readable.
+        let (w, h) = (surface.width(), surface.height());
+        let bw = (text.len() as f64 * 7.0 + 16.0).min(w as f64 - 4.0);
+        let bh = 22.0;
+        let bx = (cursor.x + 10.0).min(w as f64 - bw - 2.0).max(2.0);
+        let by = (cursor.y + 16.0).min(h as f64 - bh - 2.0).max(2.0);
+        use widget_kit::render::WidgetRenderer;
+        let mut dl = widget_kit::DrawListPainter {
+            surface,
+            painter,
+            colors: self.colors,
+        };
+        dl.tooltip_box(
+            widget_kit::Rect2D {
+                x: bx,
+                y: by,
+                width: bw,
+                height: bh,
+            },
+            &text,
+            &self.colors,
+        );
     }
 }
 

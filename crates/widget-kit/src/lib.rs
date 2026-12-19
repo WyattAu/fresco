@@ -239,6 +239,9 @@ pub struct Widget {
     pub pressed: bool,
     /// Keyboard focus.
     pub focused: bool,
+    /// Hover hint (REQ-W6): shown in a box near the cursor by the
+    /// shell's overlay pass.
+    pub tooltip: Option<String>,
 }
 
 impl Widget {
@@ -251,6 +254,7 @@ impl Widget {
             rect: Rect2D::default(),
             pressed: false,
             focused: false,
+            tooltip: None,
         }
     }
 
@@ -1371,6 +1375,32 @@ impl WidgetTree {
             }
         }
         best
+    }
+
+    /// Set a widget's hover hint (REQ-W6).
+    pub fn set_tooltip(&mut self, r: WidgetRef, text: impl Into<String>) {
+        if let Some(w) = self.widgets.get_mut(r.0) {
+            w.tooltip = Some(text.into());
+        }
+    }
+
+    /// The hover hint at `at`: the hit widget's own tooltip, else the
+    /// nearest ancestor's (a container's hint covers what its
+    /// children do not). `None` when nothing under the point carries
+    /// one.
+    #[must_use]
+    pub fn tooltip_at(&self, at: LogicalAt) -> Option<String> {
+        let hit = self.hit_test(at)?;
+        let mut cursor = Some(hit);
+        while let Some(r) = cursor {
+            if let Some(w) = self.widgets.get(r.0)
+                && let Some(text) = &w.tooltip
+            {
+                return Some(text.clone());
+            }
+            cursor = self.parent_of(r);
+        }
+        None
     }
 }
 
