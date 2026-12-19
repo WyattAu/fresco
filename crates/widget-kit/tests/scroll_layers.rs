@@ -4,9 +4,7 @@
 //! contract where the old one painted nothing.
 
 use paint_kit::{Painter, Rect, Surface, Vec2};
-use widget_kit::{
-    LogicalAt, Size2D as WSize, WidgetColors, WidgetKind, WidgetRef, WidgetTree, paint_tree,
-};
+use widget_kit::{LogicalAt, Size2D, WidgetColors, WidgetKind, WidgetRef, WidgetTree, paint_tree};
 
 const W: usize = 160;
 const H: usize = 160;
@@ -36,7 +34,7 @@ fn nested_tree(rows: usize, inner_rows: usize) -> (WidgetTree, WidgetRef, Widget
         });
         tree.add_child(inner_content, label);
     }
-    tree.compute(WSize {
+    tree.compute(Size2D {
         width: W as f64,
         height: H as f64,
     });
@@ -95,7 +93,7 @@ fn pane_paints_clipped_children_under_an_enclosing_clip() {
                 });
                 tree.add_child(content, label);
             }
-            tree.compute(WSize {
+            tree.compute(Size2D {
                 width: W as f64,
                 height: H as f64,
             });
@@ -167,4 +165,156 @@ fn clip_pairing_survives_nested_panes() {
     paint_tree(&tree, &mut surface, &mut painter, &WidgetColors::default());
     let second = surface.data().to_vec();
     assert_eq!(first, second, "no clip leaked out of the pane");
+}
+
+/// A counting renderer: the label_text call count is the
+/// paint-cost proxy (deterministic, CI-safe).
+struct CountingRenderer {
+    texts: usize,
+}
+
+impl widget_kit::render::WidgetRenderer for CountingRenderer {
+    fn label_text(&mut self, _rect: widget_kit::Rect2D, _text: &str, _px: f64, _color: [u8; 4]) {
+        self.texts += 1;
+    }
+    fn label_box(&mut self, _rect: widget_kit::Rect2D, _color: [u8; 4]) {}
+    fn panel(&mut self, _rect: widget_kit::Rect2D, _color: [u8; 4]) {}
+    fn button_frame(&mut self, _r: widget_kit::Rect2D, _c: &WidgetColors, _f: bool, _p: bool) {}
+    fn checkbox(&mut self, _r: widget_kit::Rect2D, _c: &WidgetColors, _checked: bool, _f: bool) {}
+    fn text_field(&mut self, _r: widget_kit::Rect2D, _c: &WidgetColors, _focused: bool) {}
+    fn tab_strip(
+        &mut self,
+        _rect: widget_kit::Rect2D,
+        _tabs: &[String],
+        _active: usize,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+    }
+    fn menu_strip(
+        &mut self,
+        _rect: widget_kit::Rect2D,
+        _items: &[String],
+        _selected: usize,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+    }
+    fn select(
+        &mut self,
+        _rect: widget_kit::Rect2D,
+        _options: &[String],
+        _selected: usize,
+        _open: bool,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+    }
+    fn tree_list(
+        &mut self,
+        _rect: widget_kit::Rect2D,
+        _items: &[widget_kit::TreeItem],
+        _selected: usize,
+        _colors: &WidgetColors,
+        _focused: bool,
+    ) {
+    }
+    fn status_bar(
+        &mut self,
+        _rect: widget_kit::Rect2D,
+        _segments: &[String],
+        _colors: &WidgetColors,
+    ) {
+    }
+    fn push_clip(&mut self, _rect: widget_kit::Rect2D) {}
+    fn pop_clip(&mut self) {}
+}
+
+/// A pane with `rows` labels in a 200px viewport.
+fn long_pane(rows: usize) -> WidgetTree {
+    let mut tree = WidgetTree::new();
+    let pane = tree.push(WidgetKind::ScrollPane { scroll_y: 0.0 });
+    let content = tree.push(WidgetKind::Column { gap: 0.0 });
+    tree.add_child(pane, content);
+    for i in 0..rows {
+        let label = tree.push(WidgetKind::Label {
+            text: format!("row {i}"),
+            px_size: 14.0,
+        });
+        tree.add_child(content, label);
+    }
+    tree.compute(Size2D {
+        width: 160.0,
+        height: 200.0,
+    });
+    tree
+}
+
+/// Oracle (virtualization-lite): the label_text call count is
+/// bounded by the visible band, independent of the total row count.
+/// 100 rows and 1000 rows paint the same number of labels at the
+/// same viewport; the count holds with the window slid to the
+/// middle.
+#[test]
+fn paint_count_is_independent_of_row_count() {
+    let count = |rows: usize, scroll: f64| -> usize {
+        let mut tree = long_pane(rows);
+        tree.set_scroll(WidgetRef(0), scroll);
+        let mut renderer = CountingRenderer { texts: 0 };
+        widget_kit::paint_tree_with(&tree, &mut renderer, &WidgetColors::default());
+        renderer.texts
+    };
+    let small = count(100, 0.0);
+    let big = count(1000, 0.0);
+    assert!(small > 0, "the visible rows paint");
+    assert_eq!(small, big, "the count ignores off-screen rows");
+    let middle = count(1000, 1200.0);
+    assert_eq!(middle, small, "the count holds with the window slid");
+}
+
+/// Oracle (virtualization-lite, boundary leg): a row straddling the
+/// window edge still paints (the intersection check keeps partial
+/// rows - no pop-in at the band edges).
+#[test]
+fn boundary_rows_still_paint() {
+    // The exact band count from the real geometry: the pane height
+    // is the NodeStyle default (120) and the row pitch comes from a
+    // LABEL row (ref 1 is the content column). A row paints when its
+    // content band intersects the window: the closed-form count is
+    // floor((scroll + pane_h) / pitch) - ceil(scroll / pitch) + 1.
+    let probe = long_pane(20);
+    let pane_h = probe
+        .widget(WidgetRef(0))
+        .map(|w| w.rect.height)
+        .unwrap_or(120.0);
+    let pitch = probe
+        .widget(WidgetRef(2))
+        .map(|w| w.rect.height)
+        .unwrap_or(28.8);
+    let band_count = |scroll: f64| -> usize {
+        (0..20)
+            .filter(|k| {
+                let y = f64::from(u16::try_from(*k).unwrap_or(u16::MAX)) * pitch;
+                // The renderer's own intersection: y < band end and
+                // y + pitch > band start.
+                y < scroll + pane_h && y + pitch > scroll
+            })
+            .count()
+    };
+    let count = |scroll: f64| -> usize {
+        let mut tree = long_pane(20);
+        tree.set_scroll(WidgetRef(0), scroll);
+        let mut renderer = CountingRenderer { texts: 0 };
+        widget_kit::paint_tree_with(&tree, &mut renderer, &WidgetColors::default());
+        renderer.texts
+    };
+    let expected_top = band_count(0.0);
+    assert!(expected_top >= 1, "sane band: {expected_top}");
+    assert_eq!(count(0.0), expected_top, "the straddling row paints");
+    let expected_slid = band_count(240.0);
+    assert_eq!(
+        count(240.0),
+        expected_slid,
+        "the slid window holds the bound"
+    );
 }

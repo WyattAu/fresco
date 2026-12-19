@@ -931,10 +931,22 @@ pub fn paint_tree_with(
     match root_scroll {
         Some(scroll_y) => {
             renderer.push_clip(tree.widget(root).map(|w| w.rect).unwrap_or_default());
-            paint_children(tree, Some(root), (0.0, -scroll_y), &mut *renderer, colors);
+            let pane_h = tree
+                .widget(root)
+                .map(|w| w.rect.height.max(0.0))
+                .unwrap_or(0.0);
+            let window = (scroll_y, scroll_y + pane_h);
+            paint_children(
+                tree,
+                Some(root),
+                (0.0, -scroll_y),
+                &mut *renderer,
+                colors,
+                Some(window),
+            );
             renderer.pop_clip();
         }
-        None => paint_children(tree, Some(root), (0.0, 0.0), &mut *renderer, colors),
+        None => paint_children(tree, Some(root), (0.0, 0.0), &mut *renderer, colors, None),
     }
 }
 
@@ -959,6 +971,7 @@ fn paint_children(
     offset: (f64, f64),
     renderer: &mut dyn WidgetRenderer,
     colors: &WidgetColors,
+    window: Option<(f64, f64)>,
 ) {
     let Some(parent) = parent else {
         return;
@@ -966,7 +979,7 @@ fn paint_children(
     let mut queue: Vec<WidgetRef> = tree.children_of(parent);
     queue.reverse();
     for r in queue {
-        paint_node(tree, r, offset, renderer, colors);
+        paint_node(tree, r, offset, renderer, colors, window);
     }
 }
 
@@ -976,10 +989,20 @@ fn paint_node(
     offset: (f64, f64),
     renderer: &mut dyn WidgetRenderer,
     colors: &WidgetColors,
+    window: Option<(f64, f64)>,
 ) {
     let Some(w) = tree.widget(r) else {
         return;
     };
+    // Virtualization-lite: a node whose content rect misses the
+    // window band paints nothing (the windowing is pixel-invisible -
+    // the node was fully clipped away anyway - and bounds the paint
+    // cost by the visible rows, not the row count).
+    if let Some((y0, y1)) = window
+        && (w.rect.y + w.rect.height < y0 || w.rect.y > y1)
+    {
+        return;
+    }
     let rect = Rect2D {
         x: w.rect.x + offset.0,
         y: w.rect.y + offset.1,
@@ -1035,12 +1058,20 @@ fn paint_node(
         }
         WidgetKind::ScrollPane { scroll_y } => {
             renderer.push_clip(rect);
+            // Virtualization-lite: the window is the pane's visible
+            // content band; nested panes intersect it with any
+            // enclosing window.
+            let own = (*scroll_y, *scroll_y + w.rect.height.max(0.0));
+            let effective = window
+                .map(|(y0, y1)| (y0.max(own.0), y1.min(own.1)))
+                .unwrap_or(own);
             paint_children(
                 tree,
                 Some(r),
                 (offset.0, offset.1 - *scroll_y),
                 renderer,
                 colors,
+                Some(effective),
             );
             renderer.pop_clip();
         }
@@ -1068,7 +1099,7 @@ fn paint_node(
         WidgetKind::Row { .. } | WidgetKind::Column { .. } | WidgetKind::Spacer => {}
     }
     if !is_scroll {
-        paint_children(tree, Some(r), offset, renderer, colors);
+        paint_children(tree, Some(r), offset, renderer, colors, window);
     }
 }
 
