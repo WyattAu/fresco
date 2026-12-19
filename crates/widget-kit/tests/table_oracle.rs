@@ -15,6 +15,10 @@ use widget_kit::table::{Table, TableModel, VecModel};
 struct CountingRenderer {
     texts: usize,
     boxes: usize,
+    /// Clip pushes recorded by the required clip methods (the
+    /// ScrollPane rebuild contract: pairing is assertable).
+    clip_pushes: usize,
+    clip_pops: usize,
 }
 
 impl WidgetRenderer for CountingRenderer {
@@ -37,6 +41,12 @@ impl WidgetRenderer for CountingRenderer {
         _focused: bool,
     ) {
         self.boxes += 1;
+    }
+    fn push_clip(&mut self, _rect: Rect2D) {
+        self.clip_pushes += 1;
+    }
+    fn pop_clip(&mut self) {
+        self.clip_pops += 1;
     }
 }
 
@@ -106,7 +116,12 @@ fn paint_cost_is_independent_of_total_rows() {
 
     // 50-row model and a 100_000-row model, identical viewport: the
     // draw counts must be EQUAL (same visible slice).
-    let mut small = CountingRenderer { texts: 0, boxes: 0 };
+    let mut small = CountingRenderer {
+        texts: 0,
+        boxes: 0,
+        clip_pushes: 0,
+        clip_pops: 0,
+    };
     let small_model = VecModel::new(
         vec!["a".to_string(), "b".to_string()],
         (0..50)
@@ -115,7 +130,12 @@ fn paint_cost_is_independent_of_total_rows() {
     );
     t.render(&small_model, &mut small, rect, 0, &colors);
 
-    let mut big = CountingRenderer { texts: 0, boxes: 0 };
+    let mut big = CountingRenderer {
+        texts: 0,
+        boxes: 0,
+        clip_pushes: 0,
+        clip_pops: 0,
+    };
     let big_model = VecModel::new(
         vec!["a".to_string(), "b".to_string()],
         (0..100_000)
@@ -149,7 +169,12 @@ fn model_access_is_bounded_to_visible() {
     let model = RecordingModel::new(100_000, 2);
     t.render(
         &model,
-        &mut CountingRenderer { texts: 0, boxes: 0 },
+        &mut CountingRenderer {
+            texts: 0,
+            boxes: 0,
+            clip_pushes: 0,
+            clip_pops: 0,
+        },
         rect,
         5,
         &colors,
@@ -379,5 +404,21 @@ impl WidgetRenderer for DrawListPainterRef<'_> {
         _colors: &WidgetColors,
         _focused: bool,
     ) {
+    }
+    fn push_clip(&mut self, rect: Rect2D) {
+        widget_kit::DrawListPainter {
+            surface: self.0,
+            painter: self.1,
+            colors: WidgetColors::default(),
+        }
+        .push_clip(rect);
+    }
+    fn pop_clip(&mut self) {
+        widget_kit::DrawListPainter {
+            surface: self.0,
+            painter: self.1,
+            colors: WidgetColors::default(),
+        }
+        .pop_clip();
     }
 }

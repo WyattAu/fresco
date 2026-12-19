@@ -42,10 +42,14 @@ pub trait WidgetRenderer {
     fn text_field(&mut self, rect: Rect2D, colors: &WidgetColors, focused: bool);
 
     /// Push a clip rect (scissor) for a clipped container.
-    fn push_clip(&mut self, _rect: Rect2D) {}
+    ///
+    /// Required: a renderer that cannot compose clips must fail to
+    /// compile, not silently paint unclipped (the ScrollPane rebuild
+    /// contract, ADR-0009-class lesson applied to the trait).
+    fn push_clip(&mut self, rect: Rect2D);
 
     /// Pop the last clip.
-    fn pop_clip(&mut self) {}
+    fn pop_clip(&mut self);
 
     /// Tab strip chrome: strip fill, per-tab boxes, active tab marker.
     fn tab_strip(

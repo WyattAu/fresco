@@ -1209,6 +1209,23 @@ impl WidgetTree {
         }
     }
 
+    /// Set a ScrollPane's offset directly (clamped to the content
+    /// bounds like `scroll`). The deterministic entry point for
+    /// state setup; `scroll` remains the wheel-input path.
+    pub fn set_scroll(&mut self, r: WidgetRef, offset: f64) {
+        let Some((content_h, viewport_h)) = self.scroll_extents(r) else {
+            return;
+        };
+        let max = (content_h - viewport_h).max(0.0);
+        if let Some(Widget {
+            kind: WidgetKind::ScrollPane { scroll_y },
+            ..
+        }) = self.widgets.get_mut(r.0)
+        {
+            *scroll_y = offset.clamp(0.0, max);
+        }
+    }
+
     fn scroll_extents(&self, pane: WidgetRef) -> Option<(f64, f64)> {
         let w = self.widgets.get(pane.0)?;
         let viewport_h = if w.rect.height > 0.0 {
