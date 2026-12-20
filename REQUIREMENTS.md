@@ -109,6 +109,7 @@ Traceability for the fresco engine. REQ identifiers match `SPEC.md` section
 - REQ-K15 damage-plan rendering: FramePlan-driven repaint byte-equals
   a full render; None is a no-op.
 - REQ-K16 button label: a button renders its label text inside the
+- REQ-K18 incremental a11y updates: only changed nodes re-announce.
   frame (previously the label string was never drawn).
 - REQ-V1 deterministic export: same draw closure, byte-identical
   frames; the timestamp is the only input.

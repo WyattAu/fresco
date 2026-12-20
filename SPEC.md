@@ -205,6 +205,13 @@ A lower layer must never name a higher layer's types.
   to an AccessKit `TreeUpdate` with roles, toggled state, text-entry
   values, and the focused node id.
   Oracle: `cargo test -p widget-kit --features accesskit`.
+- REQ-K18 (incremental a11y updates): the accesskit bridge diffs each
+  tree against the previous emission - the first update carries the
+  full tree plus the restructure, an unchanged tree re-announces
+  nothing, and a single-widget change re-announces exactly that
+  node; focus rides every update.
+  Oracle: `cargo test -p widget-kit --features accesskit
+  incremental_first_full_then_silent`.
 - REQ-K8 (gallery): every widget kind x palette renders deterministically
   and matches checked-in FNV baselines (alpha and RGB checked apart).
   Oracle: `cargo test -p widget-kit --test gallery`.
