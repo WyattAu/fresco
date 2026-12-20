@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-Everything since 1.2.0 (the quant catalog, S1-S4 of the 2027
-roadmap). Proposed as 1.3.0 - ratification renames this section
-(the release-notes draft: docs/RELEASE-NOTES-1.3.0-draft.md).
+Everything since 1.2.0 (the quant catalog, S1-S6 of the 2027
+roadmap). Proposed release chain: 1.3.0 (the S1-S4 arcs), then
+1.6 with the year's arcs per the roadmap's S6 exit - ratification
+renames this section (the release-notes drafts: docs/RELEASE-NOTES-1.3.0-draft.md,
+docs/RELEASE-NOTES-1.6.0-draft.md).
 
 Additive highlights:
 
@@ -25,6 +27,20 @@ Additive highlights:
   cache-warm), run-aware caret geometry with hit tests (REQ-T7,
   mixed-direction render with no bail), registered font chains and
   honored letter spacing (REQ-T8).
+- **Widget breadth** (S5): the Menu widget with wrapping keyboard
+  navigation and action-queue activation (REQ-W5, the kestrel menu
+  surface migrated), tooltips with hit-then-ancestor resolution
+  (REQ-W6), the ScrollPane clip-layer rebuild (clips are required
+  trait methods - a renderer cannot silently skip them - with the
+  overlay-pass and nested-pane oracles), list virtualization-lite
+  (paint cost independent of row count, proven on the kestrel feed
+  where the migration caught a pane-absolute window bug), and the
+  kestrel context-menu popup layer.
+- **A11y depth** (S6): the a11y tree snapshot oracle (the tree a
+  screen reader sees, corpus-pinned as verbatim text), focus-order
+  pins, and the incremental accesskit bridge (REQ-K18: only changed
+  nodes re-announced - unchanged trees emit silence, single-widget
+  changes emit exactly that node).
 - **Trust infra**: the boot-game Android automation feature (adb
   injection cannot reach NativeActivity apps), the force-gpu-debug
   capture feature, atomic-write-kit adoption (crash-safe trace and
