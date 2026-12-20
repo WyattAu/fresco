@@ -23,3 +23,8 @@ jobs:
     # released shape - including the five excluded at the previous
     # baseline (feed-kit, tape-kit, charts, paint-kit, widget-kit).
     secrets: inherit
+    # S11: the iai instruction-counter gate (deterministic; the perf
+    # lab's regression lane). The baseline persists through the cargo
+    # cache across runs.
+    with:
+      iai: true
