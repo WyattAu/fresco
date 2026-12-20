@@ -15,11 +15,11 @@ path-kit = { workspace = true }
 plycore = "0.2"
 
 [dev-dependencies]
-fresco-paint-gpu-kit = { path = "../paint-gpu-kit", version = "1.2.0", default-features = false }
-tape-kit = { path = "../tape-kit", package = "fresco-tape-kit", version = "1.2.0" }
+fresco-paint-gpu-kit = { path = "../paint-gpu-kit", version = "1.3.0", default-features = false }
+tape-kit = { path = "../tape-kit", package = "fresco-tape-kit", version = "1.3.0" }
 vello = "0.12"
 fx = { workspace = true }
-render-conformance = { path = "../render-conformance", version = "1.2.0" }
+render-conformance = { path = "../render-conformance", version = "1.3.0" }
 
 [lints.rust]
 missing_docs = "deny"

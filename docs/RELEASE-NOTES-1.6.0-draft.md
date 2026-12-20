@@ -4,10 +4,10 @@ The year's arcs: the 2027 roadmap's S1-S6 (GPU present contract,
 damage depth, text depth, widget breadth, accessibility depth), on top
 of the quant-scale catalog. Every line oracle-pinned.
 
-**Not yet released.** The version is owner-called: the workspace stays
-at 1.2.0 until ratification, and the release chain (1.3.0 first, then
-1.6) is the owner's call. Ratification renames the CHANGELOG's
-Unreleased section, stamps the date, and bumps the workspace version.
+**Not yet released.** 1.3.0 (2026-12-20) is the first release of the
+chain and carries the S1-S6 arcs; 1.6 follows with the year's remaining
+arcs per the roadmap's S6 exit. The version is owner-called: this draft
+stays a draft until the owner stamps it.
 
 ## What lands
 

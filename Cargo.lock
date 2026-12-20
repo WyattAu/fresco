@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "fleet-dash"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-charts",
  "fresco-paint-gpu-kit",
@@ -1182,7 +1182,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "fresco-android"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "android-activity",
  "fresco-paint-kit",
@@ -1195,18 +1195,18 @@ dependencies = [
 
 [[package]]
 name = "fresco-anim-kit"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "fresco-audio-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "cpal",
 ]
 
 [[package]]
 name = "fresco-charts"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-fx",
  "fresco-paint-gpu-kit",
@@ -1220,15 +1220,15 @@ dependencies = [
 
 [[package]]
 name = "fresco-ecs-kit"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "fresco-feed-kit"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "fresco-fluid-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-fx"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-anim-kit",
  "fresco-paint-kit",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-game"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "android-activity",
  "atomic-write-kit",
@@ -1269,21 +1269,21 @@ dependencies = [
 
 [[package]]
 name = "fresco-image-fx"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
 ]
 
 [[package]]
 name = "fresco-layout-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "taffy",
 ]
 
 [[package]]
 name = "fresco-mcp"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fleet-dash",
  "fresco-paint-kit",
@@ -1295,14 +1295,14 @@ dependencies = [
 
 [[package]]
 name = "fresco-mesh-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
 ]
 
 [[package]]
 name = "fresco-paint-gpu-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "ab_glyph",
  "fresco-charts",
@@ -1318,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-paint-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "alloc-kit",
  "fresco-path-kit",
@@ -1330,14 +1330,14 @@ dependencies = [
 
 [[package]]
 name = "fresco-path-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "criterion",
 ]
 
 [[package]]
 name = "fresco-phys-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1345,18 +1345,18 @@ dependencies = [
 
 [[package]]
 name = "fresco-scene-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-path-kit",
 ]
 
 [[package]]
 name = "fresco-tape-kit"
-version = "1.2.0"
+version = "1.3.0"
 
 [[package]]
 name = "fresco-text-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-three-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-video-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-audio-kit",
  "fresco-paint-kit",
@@ -1386,7 +1386,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-wave-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-charts",
  "fresco-paint-kit",
@@ -1395,7 +1395,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-webdemo"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-gpu-kit",
  "fresco-paint-kit",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-widget-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "a11y-kit",
  "accesskit",
@@ -1428,7 +1428,7 @@ dependencies = [
 
 [[package]]
 name = "fresco-window-kit"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "atomic-write-kit",
  "fresco-charts",
@@ -1947,7 +1947,7 @@ dependencies = [
 
 [[package]]
 name = "kestrel-gui"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "android-activity",
  "fresco-audio-kit",
@@ -3137,7 +3137,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render-conformance"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "fresco-paint-kit",
  "fresco-path-kit",

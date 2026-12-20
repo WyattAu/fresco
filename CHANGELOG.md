@@ -1,12 +1,12 @@
 # CHANGELOG
 
-## Unreleased
+## 1.3.0 (2026-12-20)
 
 Everything since 1.2.0 (the quant catalog, S1-S6 of the 2027
-roadmap). Proposed release chain: 1.3.0 (the S1-S4 arcs), then
-1.6 with the year's arcs per the roadmap's S6 exit - ratification
-renames this section (the release-notes drafts: docs/RELEASE-NOTES-1.3.0-draft.md,
-docs/RELEASE-NOTES-1.6.0-draft.md).
+roadmap), owner-ratified 2026-12-20. The chain continues to 1.6 with
+the year's arcs per the roadmap's S6 exit (the next release notes:
+docs/RELEASE-NOTES-1.6.0-draft.md; this release's draft:
+docs/RELEASE-NOTES-1.3.0-draft.md).
 
 Additive highlights:
 
