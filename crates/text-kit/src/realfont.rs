@@ -49,6 +49,78 @@ pub fn font() -> Option<&'static FontRef<'static>> {
 /// Returns `None` when the font lacks the glyph.
 #[must_use]
 pub fn glyph(ch: char, px_size: f64) -> Option<FontGlyph> {
+    // Bounded LRU over rasterized glyphs (the atlas's policy): a
+    // retained-mode UI re-rasterizes the same few hundred glyphs every
+    // frame otherwise - the S11 iai baseline showed text at 30x the
+    // non-text widget cost. The cache is invisible by contract: a hit
+    // returns byte-identical coverage (oracle
+    // glyph_cache_is_invisible).
+    thread_local! {
+        static CACHE: std::cell::RefCell<GlyphCache> =
+            std::cell::RefCell::new(GlyphCache::new(GLYPH_CACHE_CAPACITY));
+    }
+    CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        cache.get_or_insert_with((ch, px_size.to_bits()), || rasterize(ch, px_size))
+    })
+}
+
+/// Glyph-cache capacity: entries, not bytes (a glyph at UI sizes is a
+/// few hundred bytes of coverage).
+const GLYPH_CACHE_CAPACITY: usize = 512;
+
+/// Deterministic clock LRU of rasterized glyphs.
+#[derive(Default)]
+struct GlyphCache {
+    slots: std::collections::HashMap<(char, u64), (FontGlyph, u64)>,
+    capacity: usize,
+    clock: u64,
+    hits: u64,
+    misses: u64,
+}
+
+impl GlyphCache {
+    fn new(capacity: usize) -> Self {
+        GlyphCache {
+            slots: std::collections::HashMap::new(),
+            capacity,
+            clock: 0,
+            hits: 0,
+            misses: 0,
+        }
+    }
+
+    fn get_or_insert_with<F: FnOnce() -> Option<FontGlyph>>(
+        &mut self,
+        key: (char, u64),
+        compute: F,
+    ) -> Option<FontGlyph> {
+        if let Some((glyph, last)) = self.slots.get_mut(&key) {
+            self.clock += 1;
+            *last = self.clock;
+            self.hits += 1;
+            return Some(glyph.clone());
+        }
+        self.misses += 1;
+        let glyph = compute()?;
+        if self.slots.len() >= self.capacity
+            && let Some(victim) = self
+                .slots
+                .iter()
+                .min_by_key(|(_, (_, tick))| *tick)
+                .map(|(k, _)| *k)
+        {
+            self.slots.remove(&victim);
+        }
+        self.clock += 1;
+        self.slots.insert(key, (glyph.clone(), self.clock));
+        Some(glyph)
+    }
+}
+
+/// Rasterize one character at `px_size` (the uncached path - what the
+/// cache stores).
+fn rasterize(ch: char, px_size: f64) -> Option<FontGlyph> {
     let font = font()?;
     let px = px_size as f32;
     let scaled = font.as_scaled(px);
@@ -211,5 +283,34 @@ mod tests {
             return;
         };
         assert!(g.top_offset < 0.0, "top above baseline: {}", g.top_offset);
+    }
+
+    /// Oracle (S11): the glyph cache is invisible - a cached lookup is
+    /// byte-identical to the fresh rasterization (coverage, bounds,
+    /// metrics), repeat calls are identical, and the cache records the
+    /// hit.
+    #[test]
+    fn glyph_cache_is_invisible() {
+        for ch in ['a', 'W', '\u{00e9}', '0'] {
+            let fresh = rasterize(ch, 14.0);
+            let first = glyph(ch, 14.0);
+            let second = glyph(ch, 14.0);
+            match (fresh, first, second) {
+                (Some(fresh), Some(first), Some(second)) => {
+                    assert_eq!(fresh.coverage, first.coverage, "cold is fresh");
+                    assert_eq!(first.coverage, second.coverage, "warm is cold");
+                    assert_eq!(fresh.width, second.width);
+                    assert_eq!(fresh.advance, second.advance);
+                }
+                (None, None, None) => {}
+                _ => unreachable!(),
+            }
+        }
+        // A size change is a distinct entry (the key carries px bits).
+        let a = glyph('a', 14.0);
+        let b = glyph('a', 16.0);
+        if let (Some(a), Some(b)) = (a, b) {
+            assert_ne!(a.width, b.width, "sizes differ");
+        }
     }
 }

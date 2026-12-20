@@ -112,6 +112,12 @@ version = "0.1.0"
 source = "git+https://github.com/WyattAu/alloc-kit?rev=7909e46229f19bbff895797b2b6b32db2fe8870e#7909e46229f19bbff895797b2b6b32db2fe8870e"
 
 [[package]]
+name = "allocation-counter"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beb9e990c0a33699f1984d85a6abead615ccc72dd8130bf3e15dcabe2ca149c9"
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1414,12 +1420,14 @@ dependencies = [
  "a11y-kit",
  "accesskit",
  "accesskit_unix",
+ "allocation-counter",
  "color-kit",
  "fresco-layout-kit",
  "fresco-paint-gpu-kit",
  "fresco-paint-kit",
  "fresco-scene-kit",
  "fresco-text-kit",
+ "iai-callgrind",
  "render-conformance",
  "theme-kit",
  "ui-text-edit",

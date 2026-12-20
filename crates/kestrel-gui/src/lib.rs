@@ -723,4 +723,43 @@ mod tests {
             panel.feed_first_row_text()
         );
     }
+
+    /// Oracle (S11, startup budget): panel construction plus the
+    /// first paint stays under the pinned ceiling. Timing gates are
+    /// machine-calibrated: the test skips (marked) under system load -
+    /// a contaminated measurement is not evidence.
+    #[test]
+    fn startup_budget() {
+        let load = std::fs::read_to_string("/proc/loadavg")
+            .ok()
+            .and_then(|s| {
+                s.split_whitespace()
+                    .next()
+                    .and_then(|f| f.parse::<f64>().ok())
+            })
+            .unwrap_or(0.0);
+        let nproc = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        if load >= nproc as f64 {
+            eprintln!("skip: startup gate under load (1m {load:.2} >= nproc {nproc})");
+            return;
+        }
+        // Cold sequence: build, lay out, first paint.
+        let start = std::time::Instant::now();
+        let mut panel = KestrelPanel::new();
+        panel.resize(360, 740);
+        let mut surface = Surface::new(360, 740).unwrap_or_default();
+        let mut painter = Painter::default();
+        panel.paint(&mut surface, &mut painter);
+        let elapsed_us = start.elapsed().as_micros();
+        if std::env::var_os("STARTUP_DEBUG").is_some() {
+            eprintln!("startup: {elapsed_us} us");
+        }
+        // Pinned ceiling (generous: a debug build on a loaded box is
+        // still far under it; a real regression - e.g. shaping every
+        // feed row at startup - is not).
+        assert!(
+            elapsed_us < 100_000,
+            "startup took {elapsed_us} us (cap 100000): the first paint must not shape the whole feed"
+        );
+    }
 }
