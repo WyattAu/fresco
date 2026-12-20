@@ -18,9 +18,8 @@ jobs:
     # CI-CORE C1: the estate's shared gate matrix; inline check/test
     # duplicates live in the kit, not here.
     uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
-    with:
-      # The v1.2.0 exclusions are retired: v1.3.0 (2026-12-20) is
-      # now the baseline tag, so every crate compares against its own
-      # released shape - including the five excluded at the previous
-      # baseline (feed-kit, tape-kit, charts, paint-kit, widget-kit).
+    # The v1.2.0 semver exclusions are retired: v1.3.0 (2026-12-20) is
+    # now the baseline tag, so every crate compares against its own
+    # released shape - including the five excluded at the previous
+    # baseline (feed-kit, tape-kit, charts, paint-kit, widget-kit).
     secrets: inherit
