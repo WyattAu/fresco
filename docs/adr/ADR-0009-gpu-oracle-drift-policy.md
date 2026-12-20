@@ -1,6 +1,6 @@
 # ADR-0009: GPU-oracle drift policy (driver changes vs renderer regressions)
 
-Status: PROPOSED (owner decision pending), 2026-12-17
+Status: ACCEPTED (owner-ratified 2026-12-20)
 Relates to: ADR-0002 (CPU/GPU paint split), REQ-G* corpus oracles, the
 equity parity incident (2026-12-17, mesa 26.3.2-2)
 

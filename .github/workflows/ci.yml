@@ -19,17 +19,8 @@ jobs:
     # duplicates live in the kit, not here.
     uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
     with:
-      # Crates added after the v1.2.0 baseline tag: cargo-semver-checks
-      # cannot build their baseline manifests from the old tree (no
-      # `package` table at the looked-up path). They rejoin the gate at
-      # the next release tag (owner-called).
-      #
-      # fresco-paint-kit (PaintBackend gained Send+Sync supertraits),
-      # fresco-widget-kit (WidgetKind grew StatusBar), and fresco-charts
-      # (ChartFx painter dyn-ified) carry accumulated minor-scale API
-      # growth the v1.2.0 baseline cannot express; the 1.3.0 proposal in
-      # the ledger records the release work. ChartFx auto traits are
-      # RESTORED through the supertraits - charts rejoin the gate at
-      # the release tag.
-      semver-exclude: fresco-feed-kit fresco-tape-kit fresco-charts fresco-paint-kit fresco-widget-kit
+      # The v1.2.0 exclusions are retired: v1.3.0 (2026-12-20) is
+      # now the baseline tag, so every crate compares against its own
+      # released shape - including the five excluded at the previous
+      # baseline (feed-kit, tape-kit, charts, paint-kit, widget-kit).
     secrets: inherit
